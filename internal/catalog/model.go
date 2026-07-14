@@ -1,6 +1,9 @@
 package catalog
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type Category struct {
 	ID        string    `json:"id"`
@@ -17,20 +20,24 @@ type Unit struct {
 	AllowsFraction bool   `json:"allows_fraction"`
 }
 type Product struct {
-	ID                string    `json:"id"`
-	CategoryID        *string   `json:"category_id"`
-	PrimarySupplierID *string   `json:"primary_supplier_id"`
-	BaseUnitID        string    `json:"base_unit_id"`
-	SKU               string    `json:"sku"`
-	Barcode           *string   `json:"barcode"`
-	Name              string    `json:"name"`
-	Brand             string    `json:"brand"`
-	MinimumStockMilli int64     `json:"minimum_stock_milli"`
-	TrackBatch        bool      `json:"track_batch"`
-	Status            string    `json:"status"`
-	Version           int64     `json:"version"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	ID                string          `json:"id"`
+	CategoryID        *string         `json:"category_id"`
+	PrimarySupplierID *string         `json:"primary_supplier_id"`
+	BaseUnitID        string          `json:"base_unit_id"`
+	SKU               string          `json:"sku"`
+	Barcode           *string         `json:"barcode"`
+	Name              string          `json:"name"`
+	Brand             string          `json:"brand"`
+	ProductKind       string          `json:"product_kind"`
+	Metadata          json.RawMessage `json:"metadata"`
+	MinimumStockMilli int64           `json:"minimum_stock_milli"`
+	TrackBatch        bool            `json:"track_batch"`
+	HPPPerBaseMilli   int64           `json:"hpp_per_base_milli"`
+	HPPMethod         string          `json:"hpp_method"`
+	Status            string          `json:"status"`
+	Version           int64           `json:"version"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
 }
 type ProductUnit struct {
 	ID                    string `json:"id"`
@@ -54,15 +61,44 @@ type PriceRule struct {
 }
 
 type ProductInput struct {
-	CategoryID        *string `json:"category_id"`
-	PrimarySupplierID *string `json:"primary_supplier_id"`
-	BaseUnitID        string  `json:"base_unit_id" binding:"required,uuid"`
-	SKU               string  `json:"sku" binding:"required,max=64"`
-	Barcode           *string `json:"barcode"`
-	Name              string  `json:"name" binding:"required,max=180"`
-	Brand             string  `json:"brand"`
-	MinimumStockMilli int64   `json:"minimum_stock_milli"`
-	TrackBatch        bool    `json:"track_batch"`
+	CategoryID        *string        `json:"category_id"`
+	PrimarySupplierID *string        `json:"primary_supplier_id"`
+	BaseUnitID        string         `json:"base_unit_id" binding:"required,uuid"`
+	SKU               string         `json:"sku" binding:"required,max=64"`
+	Barcode           *string        `json:"barcode"`
+	Name              string         `json:"name" binding:"required,max=180"`
+	Brand             string         `json:"brand"`
+	ProductKind       string         `json:"product_kind" binding:"omitempty,oneof=stock ingredient menu medicine material service"`
+	Metadata          map[string]any `json:"metadata"`
+	MinimumStockMilli int64          `json:"minimum_stock_milli"`
+	TrackBatch        bool           `json:"track_batch"`
+}
+
+type RecipeItemInput struct {
+	IngredientProductID string `json:"ingredient_product_id" binding:"required,uuid"`
+	QuantityMilli       int64  `json:"quantity_milli" binding:"required,gt=0"`
+}
+
+type RecipeInput struct {
+	YieldQuantityMilli int64             `json:"yield_quantity_milli" binding:"required,gt=0"`
+	Items              []RecipeItemInput `json:"items" binding:"required,min=1,dive"`
+}
+
+type RecipeItem struct {
+	ID                  string `json:"id"`
+	IngredientProductID string `json:"ingredient_product_id"`
+	IngredientName      string `json:"ingredient_name"`
+	QuantityMilli       int64  `json:"quantity_milli"`
+	HPPPerBaseMilli     int64  `json:"ingredient_hpp_per_base_milli"`
+	CostTotal           int64  `json:"cost_total"`
+}
+
+type Recipe struct {
+	ProductID          string       `json:"product_id"`
+	YieldQuantityMilli int64        `json:"yield_quantity_milli"`
+	HPPPerBaseMilli    int64        `json:"hpp_per_base_milli"`
+	Version            int64        `json:"version"`
+	Items              []RecipeItem `json:"items"`
 }
 type ProductUnitInput struct {
 	UnitID                string `json:"unit_id" binding:"required,uuid"`

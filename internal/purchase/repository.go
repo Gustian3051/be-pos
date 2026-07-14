@@ -162,6 +162,17 @@ func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, pur
 		if _, e = tx.Exec(ctx, `INSERT INTO product_costs(product_id,last_cost_per_base_milli,average_cost_per_base_milli) VALUES($1,$2,$3) ON CONFLICT(product_id) DO UPDATE SET last_cost_per_base_milli=EXCLUDED.last_cost_per_base_milli,average_cost_per_base_milli=EXCLUDED.average_cost_per_base_milli,updated_at=now()`, x.product, x.line*1000/x.base, newAvg); e != nil {
 			return Purchase{}, e
 		}
+		// HPP menu dihitung ulang saat HPP salah satu bahan berubah.
+		if _, e = tx.Exec(ctx, `UPDATE product_costs pc SET last_cost_per_base_milli=calc.hpp,average_cost_per_base_milli=calc.hpp,updated_at=now() FROM (
+			SELECT pr.product_id,COALESCE(sum(ri.quantity_milli*COALESCE(ic.average_cost_per_base_milli,0)/1000),0)*1000/pr.yield_quantity_milli AS hpp
+			FROM product_recipes pr
+			JOIN product_recipe_items ri ON ri.recipe_product_id=pr.product_id
+			LEFT JOIN product_costs ic ON ic.product_id=ri.ingredient_product_id
+			WHERE EXISTS (SELECT 1 FROM product_recipe_items changed WHERE changed.recipe_product_id=pr.product_id AND changed.ingredient_product_id=$1)
+			GROUP BY pr.product_id,pr.yield_quantity_milli
+		) calc WHERE pc.product_id=calc.product_id`, x.product); e != nil {
+			return Purchase{}, e
+		}
 	}
 	balance := v.Total - v.PaidAmount
 	if balance > 0 {

@@ -1,6 +1,8 @@
 # WarungKasir Backend
 
-Backend modular untuk aplikasi kasir toko sembako yang mengacu pada SRS WarungKasir v1.0. API dibangun menggunakan Go, Gin, PostgreSQL, pgx, JWT, dan transaksi database serializable untuk operasi stok serta penjualan.
+Backend POS offline-first untuk toko sembako, kafe/restoran, apotek, dan toko bangunan. Versi 2.0 menambahkan profil usaha, atribut produk adaptif, relasi akun–karyawan, penggajian, penghapusan aman khusus pemilik, resep menu, konsumsi bahan, serta HPP otomatis.
+
+Backend modular yang mengacu pada SRS WarungKasir v2.0. API dibangun menggunakan Go, Gin, PostgreSQL, pgx, JWT, dan transaksi database serializable untuk operasi stok, resep, HPP, serta penjualan.
 
 ## Kemampuan
 
@@ -27,7 +29,7 @@ go run ./cmd/migrate
 go run ./cmd/api
 ```
 
-Jika PostgreSQL lokal tidak memakai TLS, pastikan `DATABASE_URL` diakhiri dengan `?sslmode=disable` seperti pada `.env.example`. Setelah memperbarui proyek lama, jalankan migrasi kembali agar migrasi `003`, `004`, dan `005` diterapkan.
+Jika PostgreSQL lokal tidak memakai TLS, pastikan `DATABASE_URL` diakhiri dengan `?sslmode=disable` seperti pada `.env.example`. Setelah memperbarui proyek lama, jalankan migrasi kembali agar migrasi `003` sampai `006` diterapkan. Migrasi `006` menambahkan jenis usaha, tipe/atribut produk, resep, dan HPP menu otomatis.
 
 Health check:
 

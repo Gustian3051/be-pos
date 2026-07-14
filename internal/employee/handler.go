@@ -78,6 +78,24 @@ func (h *Handler) Update(c *gin.Context) {
 	httpx.OK(c, value)
 }
 
+func (h *Handler) Delete(c *gin.Context) {
+	before, err := h.repo.Get(c, c.GetString("store_id"), c.Param("id"))
+	if err != nil {
+		httpx.DatabaseError(c, err)
+		return
+	}
+	if err = h.repo.Delete(c, c.GetString("store_id"), c.Param("id")); err != nil {
+		if errors.Is(err, ErrEmployeeInUse) {
+			httpx.Fail(c, http.StatusConflict, "employee_in_use", "karyawan memiliki riwayat gaji dan tidak dapat dihapus; ubah status menjadi tidak aktif")
+			return
+		}
+		httpx.DatabaseError(c, err)
+		return
+	}
+	h.log(c, "employee.delete", before.ID, before, nil)
+	httpx.NoContent(c)
+}
+
 func bindEmployee(c *gin.Context, requireVersion bool) (EmployeeInput, bool) {
 	var request employeeRequest
 	if c.ShouldBindJSON(&request) != nil {

@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -66,7 +67,8 @@ func (r *Repository) CreateUnit(ctx context.Context, storeID, code, name string,
 
 func (r *Repository) CreateProduct(ctx context.Context, storeID string, in ProductInput) (Product, error) {
 	var v Product
-	err := r.db.QueryRow(ctx, `INSERT INTO products(store_id,category_id,primary_supplier_id,base_unit_id,sku,barcode,name,brand,minimum_stock_milli,track_batch) VALUES($1,$2,$3,$4,$5,NULLIF($6,''),$7,$8,$9,$10) RETURNING id,category_id,primary_supplier_id,base_unit_id,sku,barcode,name,brand,minimum_stock_milli,track_batch,status,version,created_at,updated_at`, storeID, in.CategoryID, in.PrimarySupplierID, in.BaseUnitID, in.SKU, stringValue(in.Barcode), in.Name, in.Brand, in.MinimumStockMilli, in.TrackBatch).Scan(&v.ID, &v.CategoryID, &v.PrimarySupplierID, &v.BaseUnitID, &v.SKU, &v.Barcode, &v.Name, &v.Brand, &v.MinimumStockMilli, &v.TrackBatch, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
+	metadata, _ := json.Marshal(in.Metadata)
+	err := r.db.QueryRow(ctx, `INSERT INTO products(store_id,category_id,primary_supplier_id,base_unit_id,sku,barcode,name,brand,product_kind,metadata,minimum_stock_milli,track_batch) VALUES($1,$2,$3,$4,$5,NULLIF($6,''),$7,$8,$9,$10,$11,$12) RETURNING id,category_id,primary_supplier_id,base_unit_id,sku,barcode,name,brand,product_kind,metadata,minimum_stock_milli,track_batch,status,version,created_at,updated_at`, storeID, in.CategoryID, in.PrimarySupplierID, in.BaseUnitID, in.SKU, stringValue(in.Barcode), in.Name, in.Brand, in.ProductKind, string(metadata), in.MinimumStockMilli, in.TrackBatch).Scan(&v.ID, &v.CategoryID, &v.PrimarySupplierID, &v.BaseUnitID, &v.SKU, &v.Barcode, &v.Name, &v.Brand, &v.ProductKind, &v.Metadata, &v.MinimumStockMilli, &v.TrackBatch, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
 	if err == nil {
 		_, _ = r.db.Exec(ctx, `INSERT INTO product_costs(product_id) VALUES($1) ON CONFLICT DO NOTHING`, v.ID)
 	}
@@ -74,11 +76,11 @@ func (r *Repository) CreateProduct(ctx context.Context, storeID string, in Produ
 }
 func (r *Repository) GetProduct(ctx context.Context, storeID, id string) (Product, error) {
 	var v Product
-	err := r.db.QueryRow(ctx, `SELECT id,category_id,primary_supplier_id,base_unit_id,sku,barcode,name,brand,minimum_stock_milli,track_batch,status,version,created_at,updated_at FROM products WHERE id=$1 AND store_id=$2`, id, storeID).Scan(&v.ID, &v.CategoryID, &v.PrimarySupplierID, &v.BaseUnitID, &v.SKU, &v.Barcode, &v.Name, &v.Brand, &v.MinimumStockMilli, &v.TrackBatch, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
+	err := r.db.QueryRow(ctx, `SELECT p.id,p.category_id,p.primary_supplier_id,p.base_unit_id,p.sku,p.barcode,p.name,p.brand,p.product_kind,p.metadata,p.minimum_stock_milli,p.track_batch,COALESCE(pc.average_cost_per_base_milli,0),CASE WHEN pr.product_id IS NULL THEN 'weighted_average' ELSE 'recipe' END,p.status,p.version,p.created_at,p.updated_at FROM products p LEFT JOIN product_costs pc ON pc.product_id=p.id LEFT JOIN product_recipes pr ON pr.product_id=p.id WHERE p.id=$1 AND p.store_id=$2`, id, storeID).Scan(&v.ID, &v.CategoryID, &v.PrimarySupplierID, &v.BaseUnitID, &v.SKU, &v.Barcode, &v.Name, &v.Brand, &v.ProductKind, &v.Metadata, &v.MinimumStockMilli, &v.TrackBatch, &v.HPPPerBaseMilli, &v.HPPMethod, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
 	return v, err
 }
 func (r *Repository) ListProducts(ctx context.Context, storeID, query, status string, limit, offset int) ([]Product, error) {
-	rows, err := r.db.Query(ctx, `SELECT id,category_id,primary_supplier_id,base_unit_id,sku,barcode,name,brand,minimum_stock_milli,track_batch,status,version,created_at,updated_at FROM products WHERE store_id=$1 AND ($2='' OR name ILIKE '%'||$2||'%' OR sku ILIKE '%'||$2||'%' OR barcode=$2) AND ($3='' OR status=$3) ORDER BY name LIMIT $4 OFFSET $5`, storeID, query, status, limit, offset)
+	rows, err := r.db.Query(ctx, `SELECT p.id,p.category_id,p.primary_supplier_id,p.base_unit_id,p.sku,p.barcode,p.name,p.brand,p.product_kind,p.metadata,p.minimum_stock_milli,p.track_batch,COALESCE(pc.average_cost_per_base_milli,0),CASE WHEN pr.product_id IS NULL THEN 'weighted_average' ELSE 'recipe' END,p.status,p.version,p.created_at,p.updated_at FROM products p LEFT JOIN product_costs pc ON pc.product_id=p.id LEFT JOIN product_recipes pr ON pr.product_id=p.id WHERE p.store_id=$1 AND ($2='' OR p.name ILIKE '%'||$2||'%' OR p.sku ILIKE '%'||$2||'%' OR p.barcode=$2) AND ($3='' OR p.status=$3) ORDER BY p.name LIMIT $4 OFFSET $5`, storeID, query, status, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +88,7 @@ func (r *Repository) ListProducts(ctx context.Context, storeID, query, status st
 	out := []Product{}
 	for rows.Next() {
 		var v Product
-		if err = rows.Scan(&v.ID, &v.CategoryID, &v.PrimarySupplierID, &v.BaseUnitID, &v.SKU, &v.Barcode, &v.Name, &v.Brand, &v.MinimumStockMilli, &v.TrackBatch, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt); err != nil {
+		if err = rows.Scan(&v.ID, &v.CategoryID, &v.PrimarySupplierID, &v.BaseUnitID, &v.SKU, &v.Barcode, &v.Name, &v.Brand, &v.ProductKind, &v.Metadata, &v.MinimumStockMilli, &v.TrackBatch, &v.HPPPerBaseMilli, &v.HPPMethod, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, v)
@@ -95,7 +97,8 @@ func (r *Repository) ListProducts(ctx context.Context, storeID, query, status st
 }
 func (r *Repository) UpdateProduct(ctx context.Context, storeID, id string, in ProductInput, status string, version int64) (Product, error) {
 	var v Product
-	err := r.db.QueryRow(ctx, `UPDATE products SET category_id=$3,primary_supplier_id=$4,base_unit_id=$5,sku=$6,barcode=NULLIF($7,''),name=$8,brand=$9,minimum_stock_milli=$10,track_batch=$11,status=$12 WHERE id=$1 AND store_id=$2 AND version=$13 RETURNING id,category_id,primary_supplier_id,base_unit_id,sku,barcode,name,brand,minimum_stock_milli,track_batch,status,version,created_at,updated_at`, id, storeID, in.CategoryID, in.PrimarySupplierID, in.BaseUnitID, in.SKU, stringValue(in.Barcode), in.Name, in.Brand, in.MinimumStockMilli, in.TrackBatch, status, version).Scan(&v.ID, &v.CategoryID, &v.PrimarySupplierID, &v.BaseUnitID, &v.SKU, &v.Barcode, &v.Name, &v.Brand, &v.MinimumStockMilli, &v.TrackBatch, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
+	metadata, _ := json.Marshal(in.Metadata)
+	err := r.db.QueryRow(ctx, `UPDATE products SET category_id=$3,primary_supplier_id=$4,base_unit_id=$5,sku=$6,barcode=NULLIF($7,''),name=$8,brand=$9,product_kind=$10,metadata=$11,minimum_stock_milli=$12,track_batch=$13,status=$14 WHERE id=$1 AND store_id=$2 AND version=$15 RETURNING id,category_id,primary_supplier_id,base_unit_id,sku,barcode,name,brand,product_kind,metadata,minimum_stock_milli,track_batch,status,version,created_at,updated_at`, id, storeID, in.CategoryID, in.PrimarySupplierID, in.BaseUnitID, in.SKU, stringValue(in.Barcode), in.Name, in.Brand, in.ProductKind, string(metadata), in.MinimumStockMilli, in.TrackBatch, status, version).Scan(&v.ID, &v.CategoryID, &v.PrimarySupplierID, &v.BaseUnitID, &v.SKU, &v.Barcode, &v.Name, &v.Brand, &v.ProductKind, &v.Metadata, &v.MinimumStockMilli, &v.TrackBatch, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
 	return v, err
 }
 
@@ -123,12 +126,16 @@ func (r *Repository) DeleteProduct(ctx context.Context, storeID, id string) erro
 		UNION ALL SELECT 1 FROM stock_movements WHERE product_id=$1
 		UNION ALL SELECT 1 FROM stock_opname_items WHERE product_id=$1
 		UNION ALL SELECT 1 FROM return_items WHERE product_id=$1
+		UNION ALL SELECT 1 FROM product_recipe_items WHERE ingredient_product_id=$1
 	)`, id).Scan(&used)
 	if err != nil {
 		return err
 	}
 	if used {
 		return ErrProductInUse
+	}
+	if _, err = tx.Exec(ctx, `DELETE FROM product_recipes WHERE product_id=$1`, id); err != nil {
+		return err
 	}
 
 	if _, err = tx.Exec(ctx, `DELETE FROM price_rules WHERE product_unit_id IN (SELECT id FROM product_units WHERE product_id=$1)`, id); err != nil {
@@ -148,6 +155,69 @@ func (r *Repository) DeleteProduct(ctx context.Context, storeID, id string) erro
 		return pgx.ErrNoRows
 	}
 	return tx.Commit(ctx)
+}
+
+func (r *Repository) GetRecipe(ctx context.Context, storeID, productID string) (Recipe, error) {
+	var value Recipe
+	err := r.db.QueryRow(ctx, `SELECT pr.product_id,pr.yield_quantity_milli,COALESCE(pc.average_cost_per_base_milli,0),pr.version FROM product_recipes pr JOIN products p ON p.id=pr.product_id LEFT JOIN product_costs pc ON pc.product_id=pr.product_id WHERE pr.product_id=$1 AND p.store_id=$2`, productID, storeID).Scan(&value.ProductID, &value.YieldQuantityMilli, &value.HPPPerBaseMilli, &value.Version)
+	if err != nil {
+		return value, err
+	}
+	rows, err := r.db.Query(ctx, `SELECT ri.id,ri.ingredient_product_id,p.name,ri.quantity_milli,COALESCE(pc.average_cost_per_base_milli,0),ri.quantity_milli*COALESCE(pc.average_cost_per_base_milli,0)/1000 FROM product_recipe_items ri JOIN products p ON p.id=ri.ingredient_product_id LEFT JOIN product_costs pc ON pc.product_id=p.id WHERE ri.recipe_product_id=$1 ORDER BY p.name`, productID)
+	if err != nil {
+		return value, err
+	}
+	defer rows.Close()
+	value.Items = []RecipeItem{}
+	for rows.Next() {
+		var item RecipeItem
+		if err = rows.Scan(&item.ID, &item.IngredientProductID, &item.IngredientName, &item.QuantityMilli, &item.HPPPerBaseMilli, &item.CostTotal); err != nil {
+			return value, err
+		}
+		value.Items = append(value.Items, item)
+	}
+	return value, rows.Err()
+}
+
+func (r *Repository) SaveRecipe(ctx context.Context, storeID, productID string, in RecipeInput) (Recipe, error) {
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return Recipe{}, err
+	}
+	defer tx.Rollback(ctx)
+	var kind string
+	if err = tx.QueryRow(ctx, `SELECT product_kind FROM products WHERE id=$1 AND store_id=$2 FOR UPDATE`, productID, storeID).Scan(&kind); err != nil {
+		return Recipe{}, err
+	}
+	if kind != "menu" {
+		return Recipe{}, errors.New("recipe is only available for menu products")
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO product_recipes(product_id,yield_quantity_milli) VALUES($1,$2) ON CONFLICT(product_id) DO UPDATE SET yield_quantity_milli=EXCLUDED.yield_quantity_milli`, productID, in.YieldQuantityMilli); err != nil {
+		return Recipe{}, err
+	}
+	if _, err = tx.Exec(ctx, `DELETE FROM product_recipe_items WHERE recipe_product_id=$1`, productID); err != nil {
+		return Recipe{}, err
+	}
+	for _, item := range in.Items {
+		tag, execErr := tx.Exec(ctx, `INSERT INTO product_recipe_items(recipe_product_id,ingredient_product_id,quantity_milli) SELECT $1,p.id,$3 FROM products p WHERE p.id=$2 AND p.store_id=$4 AND p.status='active' AND p.product_kind<>'menu'`, productID, item.IngredientProductID, item.QuantityMilli, storeID)
+		if execErr != nil || tag.RowsAffected() != 1 {
+			if execErr != nil {
+				return Recipe{}, execErr
+			}
+			return Recipe{}, pgx.ErrNoRows
+		}
+	}
+	var hpp int64
+	if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(ri.quantity_milli*COALESCE(pc.average_cost_per_base_milli,0)/1000),0)*1000/pr.yield_quantity_milli FROM product_recipes pr JOIN product_recipe_items ri ON ri.recipe_product_id=pr.product_id LEFT JOIN product_costs pc ON pc.product_id=ri.ingredient_product_id WHERE pr.product_id=$1 GROUP BY pr.yield_quantity_milli`, productID).Scan(&hpp); err != nil {
+		return Recipe{}, err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO product_costs(product_id,last_cost_per_base_milli,average_cost_per_base_milli) VALUES($1,$2,$2) ON CONFLICT(product_id) DO UPDATE SET last_cost_per_base_milli=$2,average_cost_per_base_milli=$2,updated_at=now()`, productID, hpp); err != nil {
+		return Recipe{}, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return Recipe{}, err
+	}
+	return r.GetRecipe(ctx, storeID, productID)
 }
 
 func (r *Repository) AddProductUnit(ctx context.Context, storeID, productID string, in ProductUnitInput) (ProductUnit, error) {

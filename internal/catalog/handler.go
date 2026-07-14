@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -103,7 +104,34 @@ func (h *Handler) Product(c *gin.Context) {
 		return
 	}
 	units, _ := h.repo.ListProductUnits(c, c.GetString("store_id"), v.ID)
-	httpx.OK(c, gin.H{"product": v, "units": units})
+	recipe, recipeErr := h.repo.GetRecipe(c, c.GetString("store_id"), v.ID)
+	var recipeValue any
+	if recipeErr == nil {
+		recipeValue = recipe
+	}
+	httpx.OK(c, gin.H{"product": v, "units": units, "recipe": recipeValue})
+}
+func (h *Handler) Recipe(c *gin.Context) {
+	v, e := h.repo.GetRecipe(c, c.GetString("store_id"), c.Param("id"))
+	if e != nil {
+		httpx.DatabaseError(c, e)
+		return
+	}
+	httpx.OK(c, v)
+}
+func (h *Handler) SaveRecipe(c *gin.Context) {
+	var in RecipeInput
+	if c.ShouldBindJSON(&in) != nil {
+		httpx.Validation(c, map[string]string{"body": "komposisi resep tidak valid"})
+		return
+	}
+	v, e := h.repo.SaveRecipe(c, c.GetString("store_id"), c.Param("id"), in)
+	if e != nil {
+		httpx.Fail(c, http.StatusUnprocessableEntity, "invalid_recipe", "resep hanya dapat memakai bahan aktif dari toko yang sama")
+		return
+	}
+	h.log(c, "product.recipe.update", v.ProductID, nil, v)
+	httpx.OK(c, v)
 }
 func (h *Handler) CreateProduct(c *gin.Context) {
 	var in ProductInput
@@ -130,6 +158,12 @@ func (h *Handler) UpdateProduct(c *gin.Context) {
 		return
 	}
 	before, _ := h.repo.GetProduct(c, c.GetString("store_id"), c.Param("id"))
+	if in.ProductKind == "" {
+		in.ProductKind = before.ProductKind
+	}
+	if in.Metadata == nil {
+		_ = json.Unmarshal(before.Metadata, &in.Metadata)
+	}
 	v, e := h.repo.UpdateProduct(c, c.GetString("store_id"), c.Param("id"), in.ProductInput, in.Status, in.Version)
 	if e != nil {
 		httpx.DatabaseError(c, e)

@@ -15,6 +15,7 @@ func Register(r *gin.Engine, db *pgxpool.Pool, auditLog *audit.Logger, tokens *a
 	g.GET("", handler.List)
 	g.POST("", handler.Create)
 	g.PUT("/:id", handler.Update)
+	g.DELETE("/:id", handler.Delete)
 	g.GET("/:id/salaries", handler.Salaries)
 	g.POST("/:id/salaries", handler.CreateSalary)
 	g.DELETE("/:id/salaries/:salary_id", handler.DeleteSalary)

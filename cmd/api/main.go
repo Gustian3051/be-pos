@@ -19,8 +19,8 @@ import (
 )
 
 // @title WarungKasir Backend API
-// @version 1.0.0
-// @description API backend kasir sembako offline-first. Nilai uang menggunakan integer Rupiah dan kuantitas memakai skala per seribu.
+// @version 2.0.0
+// @description API POS offline-first untuk sembako, kafe/restoran, apotek, dan toko bangunan. Mendukung karyawan, gaji, serta HPP rata-rata tertimbang dan resep.
 // @BasePath /api/v1
 // @schemes http https
 // @securityDefinitions.apikey BearerAuth

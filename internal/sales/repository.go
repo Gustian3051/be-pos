@@ -20,6 +20,7 @@ type pricedItem struct {
 	productID, productName, unitName string
 	factor, price, base, line, cost  int64
 	trackBatch                       bool
+	productKind                      string
 }
 
 func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID string, in CreateInput) (Detail, bool, error) {
@@ -54,7 +55,7 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 	for _, item := range in.Items {
 		var p pricedItem
 		p.input = item
-		err = tx.QueryRow(ctx, `SELECT p.id,p.name,u.name,pu.conversion_factor_milli,COALESCE((SELECT pr.price FROM price_rules pr WHERE pr.product_unit_id=pu.id AND pr.minimum_quantity_milli<=$3 AND pr.effective_from<=now() AND (pr.effective_until IS NULL OR pr.effective_until>now()) ORDER BY pr.minimum_quantity_milli DESC,pr.effective_from DESC LIMIT 1),pu.sale_price),COALESCE(pc.average_cost_per_base_milli,0),p.track_batch FROM product_units pu JOIN products p ON p.id=pu.product_id JOIN units u ON u.id=pu.unit_id LEFT JOIN product_costs pc ON pc.product_id=p.id WHERE pu.id=$1 AND p.store_id=$2 AND p.status='active'`, item.ProductUnitID, storeID, item.QuantityMilli).Scan(&p.productID, &p.productName, &p.unitName, &p.factor, &p.price, &p.cost, &p.trackBatch)
+		err = tx.QueryRow(ctx, `SELECT p.id,p.name,u.name,pu.conversion_factor_milli,COALESCE((SELECT pr.price FROM price_rules pr WHERE pr.product_unit_id=pu.id AND pr.minimum_quantity_milli<=$3 AND pr.effective_from<=now() AND (pr.effective_until IS NULL OR pr.effective_until>now()) ORDER BY pr.minimum_quantity_milli DESC,pr.effective_from DESC LIMIT 1),pu.sale_price),COALESCE(pc.average_cost_per_base_milli,0),p.track_batch,p.product_kind FROM product_units pu JOIN products p ON p.id=pu.product_id JOIN units u ON u.id=pu.unit_id LEFT JOIN product_costs pc ON pc.product_id=p.id WHERE pu.id=$1 AND p.store_id=$2 AND p.status='active'`, item.ProductUnitID, storeID, item.QuantityMilli).Scan(&p.productID, &p.productName, &p.unitName, &p.factor, &p.price, &p.cost, &p.trackBatch, &p.productKind)
 		if err != nil {
 			return Detail{}, false, err
 		}
@@ -69,12 +70,22 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 		if err != nil {
 			return Detail{}, false, err
 		}
-		var balance int64
-		if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, p.productID).Scan(&balance); err != nil {
-			return Detail{}, false, err
-		}
-		if balance-p.base < 0 && !allowNegative {
-			return Detail{}, false, ErrInsufficientStock
+		if p.productKind == "menu" {
+			valid, validationErr := validateRecipeStock(ctx, tx, p.productID, p.base, allowNegative)
+			if validationErr != nil {
+				return Detail{}, false, validationErr
+			}
+			if !valid {
+				return Detail{}, false, ErrInvalidSale
+			}
+		} else if p.productKind != "service" {
+			var balance int64
+			if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, p.productID).Scan(&balance); err != nil {
+				return Detail{}, false, err
+			}
+			if balance-p.base < 0 && !allowNegative {
+				return Detail{}, false, ErrInsufficientStock
+			}
 		}
 		p.cost = p.base * p.cost / 1000
 		subtotal += p.line + item.Discount
@@ -124,6 +135,19 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 		err = tx.QueryRow(ctx, `INSERT INTO sale_items(sale_id,product_id,product_unit_id,product_name,unit_name,quantity_milli,base_quantity_milli,unit_price,discount,line_total,cost_total) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, in.ID, p.productID, p.input.ProductUnitID, p.productName, p.unitName, p.input.QuantityMilli, p.base, p.price, p.input.Discount, p.line, p.cost).Scan(&itemID)
 		if err != nil {
 			return Detail{}, false, err
+		}
+		if p.productKind == "service" {
+			continue
+		}
+		if p.productKind == "menu" {
+			consumed, consumeErr := consumeRecipeStock(ctx, tx, storeID, userID, deviceID, in.ID, p.productID, p.base, allowNegative, in.BusinessAt)
+			if consumeErr != nil {
+				return Detail{}, false, consumeErr
+			}
+			if !consumed {
+				return Detail{}, false, ErrInvalidSale
+			}
+			continue
 		}
 		var current int64
 		if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, p.productID).Scan(&current); err != nil {
@@ -198,6 +222,120 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 	}
 	detail, err := r.Get(ctx, storeID, in.ID)
 	return detail, false, err
+}
+
+func validateRecipeStock(ctx context.Context, tx pgx.Tx, menuProductID string, soldBaseMilli int64, allowNegative bool) (bool, error) {
+	rows, err := tx.Query(ctx, `SELECT ri.ingredient_product_id,(ri.quantity_milli*$2+pr.yield_quantity_milli-1)/pr.yield_quantity_milli FROM product_recipes pr JOIN product_recipe_items ri ON ri.recipe_product_id=pr.product_id WHERE pr.product_id=$1 ORDER BY ri.ingredient_product_id`, menuProductID, soldBaseMilli)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	count := 0
+	for rows.Next() {
+		var ingredientID string
+		var required int64
+		if err = rows.Scan(&ingredientID, &required); err != nil {
+			return false, err
+		}
+		count++
+		if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, ingredientID); err != nil {
+			return false, err
+		}
+		var balance int64
+		if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, ingredientID).Scan(&balance); err != nil {
+			return false, err
+		}
+		if balance-required < 0 && !allowNegative {
+			return false, ErrInsufficientStock
+		}
+	}
+	return count > 0, rows.Err()
+}
+
+func consumeRecipeStock(ctx context.Context, tx pgx.Tx, storeID, userID, deviceID, saleID, menuProductID string, soldBaseMilli int64, allowNegative bool, businessAt time.Time) (bool, error) {
+	rows, err := tx.Query(ctx, `SELECT ri.ingredient_product_id,(ri.quantity_milli*$2+pr.yield_quantity_milli-1)/pr.yield_quantity_milli FROM product_recipes pr JOIN product_recipe_items ri ON ri.recipe_product_id=pr.product_id WHERE pr.product_id=$1 ORDER BY ri.ingredient_product_id`, menuProductID, soldBaseMilli)
+	if err != nil {
+		return false, err
+	}
+	type recipeConsumption struct {
+		productID string
+		quantity  int64
+	}
+	var consumptions []recipeConsumption
+	for rows.Next() {
+		var value recipeConsumption
+		if err = rows.Scan(&value.productID, &value.quantity); err != nil {
+			rows.Close()
+			return false, err
+		}
+		consumptions = append(consumptions, value)
+	}
+	rows.Close()
+	if len(consumptions) == 0 {
+		return false, nil
+	}
+	for _, value := range consumptions {
+		if err = consumeRecipeIngredient(ctx, tx, storeID, userID, deviceID, saleID, value.productID, value.quantity, allowNegative, businessAt); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+func consumeRecipeIngredient(ctx context.Context, tx pgx.Tx, storeID, userID, deviceID, saleID, productID string, quantity int64, allowNegative bool, businessAt time.Time) error {
+	var current int64
+	var trackBatch bool
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(sum(sm.quantity_milli),0)::bigint,p.track_batch FROM products p LEFT JOIN stock_movements sm ON sm.product_id=p.id WHERE p.id=$1 AND p.store_id=$2 GROUP BY p.id`, productID, storeID).Scan(&current, &trackBatch); err != nil {
+		return err
+	}
+	if current-quantity < 0 && !allowNegative {
+		return ErrInsufficientStock
+	}
+	if !trackBatch {
+		_, err := tx.Exec(ctx, `INSERT INTO stock_movements(id,store_id,product_id,device_id,movement_type,quantity_milli,balance_after_milli,reference_type,reference_id,occurred_at,created_by) VALUES($1,$2,$3,$4,'sale',$5,$6,'sale',$7,$8,$9)`, uuid.NewString(), storeID, productID, deviceID, -quantity, current-quantity, saleID, businessAt, userID)
+		return err
+	}
+	remaining := quantity
+	rows, err := tx.Query(ctx, `SELECT id,quantity_milli FROM stock_batches WHERE product_id=$1 AND quantity_milli>0 ORDER BY expires_on NULLS LAST,batch_number FOR UPDATE`, productID)
+	if err != nil {
+		return err
+	}
+	type batch struct {
+		id  string
+		qty int64
+	}
+	var batches []batch
+	for rows.Next() {
+		var value batch
+		if err = rows.Scan(&value.id, &value.qty); err != nil {
+			rows.Close()
+			return err
+		}
+		batches = append(batches, value)
+	}
+	rows.Close()
+	running := current
+	for _, value := range batches {
+		if remaining == 0 {
+			break
+		}
+		take := value.qty
+		if take > remaining {
+			take = remaining
+		}
+		remaining -= take
+		running -= take
+		if _, err = tx.Exec(ctx, `UPDATE stock_batches SET quantity_milli=quantity_milli-$2 WHERE id=$1`, value.id, take); err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO stock_movements(id,store_id,product_id,batch_id,device_id,movement_type,quantity_milli,balance_after_milli,reference_type,reference_id,occurred_at,created_by) VALUES($1,$2,$3,$4,$5,'sale',$6,$7,'sale',$8,$9,$10)`, uuid.NewString(), storeID, productID, value.id, deviceID, -take, running, saleID, businessAt, userID); err != nil {
+			return err
+		}
+	}
+	if remaining > 0 {
+		return ErrInsufficientStock
+	}
+	return nil
 }
 
 func (r *Repository) Get(ctx context.Context, storeID, id string) (Detail, error) {
@@ -289,7 +427,8 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, sale
 		var productID string
 		var soldQty, baseQty, lineTotal int64
 		var trackBatch bool
-		if err = tx.QueryRow(ctx, `SELECT si.product_id,si.quantity_milli,si.base_quantity_milli,si.line_total,p.track_batch FROM sale_items si JOIN products p ON p.id=si.product_id WHERE si.id=$1 AND si.sale_id=$2`, item.SaleItemID, saleID).Scan(&productID, &soldQty, &baseQty, &lineTotal, &trackBatch); err != nil {
+		var productKind string
+		if err = tx.QueryRow(ctx, `SELECT si.product_id,si.quantity_milli,si.base_quantity_milli,si.line_total,p.track_batch,p.product_kind FROM sale_items si JOIN products p ON p.id=si.product_id WHERE si.id=$1 AND si.sale_id=$2`, item.SaleItemID, saleID).Scan(&productID, &soldQty, &baseQty, &lineTotal, &trackBatch, &productKind); err != nil {
 			return "", 0, err
 		}
 		var returned int64
@@ -302,14 +441,18 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, sale
 		baseReturn := item.QuantityMilli * baseQty / soldQty
 		amount := item.QuantityMilli * lineTotal / soldQty
 		total += amount
+		if _, err = tx.Exec(ctx, `INSERT INTO return_items(return_id,source_item_id,product_id,quantity_milli,base_quantity_milli,amount) VALUES($1,$2,$3,$4,$5,$6)`, returnID, item.SaleItemID, productID, item.QuantityMilli, baseReturn, amount); err != nil {
+			return "", 0, err
+		}
+		// Menu yang sudah disiapkan tidak mengembalikan bahan ke stok saat retur.
+		if productKind == "menu" || productKind == "service" {
+			continue
+		}
 		if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, productID); err != nil {
 			return "", 0, err
 		}
 		var balance int64
 		if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, productID).Scan(&balance); err != nil {
-			return "", 0, err
-		}
-		if _, err = tx.Exec(ctx, `INSERT INTO return_items(return_id,source_item_id,product_id,quantity_milli,base_quantity_milli,amount) VALUES($1,$2,$3,$4,$5,$6)`, returnID, item.SaleItemID, productID, item.QuantityMilli, baseReturn, amount); err != nil {
 			return "", 0, err
 		}
 		var batchID any
@@ -385,7 +528,7 @@ func (r *Repository) Void(ctx context.Context, storeID, userID, deviceID, saleID
 	if _, err = tx.Exec(ctx, `INSERT INTO return_transactions(id,store_id,return_type,source_id,total,reason,created_by,approved_by) VALUES($1,$2,'sale',$3,$4,$5,$6,$6)`, returnID, storeID, saleID, saleTotal, reason, userID); err != nil {
 		return "", 0, err
 	}
-	rows, err := tx.Query(ctx, `SELECT si.id,si.product_id,si.quantity_milli,si.base_quantity_milli,si.line_total,p.track_batch FROM sale_items si JOIN products p ON p.id=si.product_id WHERE si.sale_id=$1 ORDER BY si.product_id`, saleID)
+	rows, err := tx.Query(ctx, `SELECT si.id,si.product_id,si.quantity_milli,si.base_quantity_milli,si.line_total,p.track_batch,p.product_kind FROM sale_items si JOIN products p ON p.id=si.product_id WHERE si.sale_id=$1 ORDER BY si.product_id`, saleID)
 	if err != nil {
 		return "", 0, err
 	}
@@ -393,11 +536,12 @@ func (r *Repository) Void(ctx context.Context, storeID, userID, deviceID, saleID
 		id, productID          string
 		quantity, base, amount int64
 		trackBatch             bool
+		productKind            string
 	}
 	var items []voidItem
 	for rows.Next() {
 		var v voidItem
-		if err = rows.Scan(&v.id, &v.productID, &v.quantity, &v.base, &v.amount, &v.trackBatch); err != nil {
+		if err = rows.Scan(&v.id, &v.productID, &v.quantity, &v.base, &v.amount, &v.trackBatch, &v.productKind); err != nil {
 			rows.Close()
 			return "", 0, err
 		}
@@ -405,6 +549,12 @@ func (r *Repository) Void(ctx context.Context, storeID, userID, deviceID, saleID
 	}
 	rows.Close()
 	for _, item := range items {
+		if _, err = tx.Exec(ctx, `INSERT INTO return_items(return_id,source_item_id,product_id,quantity_milli,base_quantity_milli,amount) VALUES($1,$2,$3,$4,$5,$6)`, returnID, item.id, item.productID, item.quantity, item.base, item.amount); err != nil {
+			return "", 0, err
+		}
+		if item.productKind == "menu" || item.productKind == "service" {
+			continue
+		}
 		if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, item.productID); err != nil {
 			return "", 0, err
 		}
@@ -419,9 +569,6 @@ func (r *Repository) Void(ctx context.Context, storeID, userID, deviceID, saleID
 				return "", 0, err
 			}
 			batchID = id
-		}
-		if _, err = tx.Exec(ctx, `INSERT INTO return_items(return_id,source_item_id,product_id,quantity_milli,base_quantity_milli,amount) VALUES($1,$2,$3,$4,$5,$6)`, returnID, item.id, item.productID, item.quantity, item.base, item.amount); err != nil {
-			return "", 0, err
 		}
 		if _, err = tx.Exec(ctx, `INSERT INTO stock_movements(id,store_id,product_id,batch_id,device_id,movement_type,quantity_milli,balance_after_milli,reference_type,reference_id,reason,occurred_at,created_by) VALUES($1,$2,$3,$4,NULLIF($5,'')::uuid,'sale_return',$6,$7,'sale_void',$8,$9,now(),$10)`, uuid.NewString(), storeID, item.productID, batchID, deviceID, item.base, balance+item.base, returnID, reason, userID); err != nil {
 			return "", 0, err

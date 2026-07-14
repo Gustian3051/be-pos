@@ -11,6 +11,7 @@ import (
 
 var ErrSalaryPeriodExists = errors.New("salary period already exists")
 var ErrEmployeeExists = errors.New("employee code already exists")
+var ErrEmployeeInUse = errors.New("employee has salary history")
 
 type Repository struct{ db *pgxpool.Pool }
 
@@ -49,6 +50,35 @@ func (r *Repository) Update(ctx context.Context, storeID, id string, input Emplo
 		return Employee{}, ErrEmployeeExists
 	}
 	return value, err
+}
+
+func (r *Repository) Get(ctx context.Context, storeID, id string) (Employee, error) {
+	var value Employee
+	err := r.db.QueryRow(ctx, `SELECT id,store_id,user_id,employee_code,full_name,position,phone,hire_date,monthly_salary,status,version,created_at,updated_at FROM employees WHERE id=$1 AND store_id=$2`, id, storeID).Scan(&value.ID, &value.StoreID, &value.UserID, &value.EmployeeCode, &value.FullName, &value.Position, &value.Phone, &value.HireDate, &value.MonthlySalary, &value.Status, &value.Version, &value.CreatedAt, &value.UpdatedAt)
+	return value, err
+}
+
+func (r *Repository) Delete(ctx context.Context, storeID, id string) error {
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var hasSalary bool
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM employee_salary_payments sp JOIN employees e ON e.id=sp.employee_id WHERE e.id=$1 AND e.store_id=$2)`, id, storeID).Scan(&hasSalary); err != nil {
+		return err
+	}
+	if hasSalary {
+		return ErrEmployeeInUse
+	}
+	tag, err := tx.Exec(ctx, `DELETE FROM employees WHERE id=$1 AND store_id=$2`, id, storeID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return pgx.ErrNoRows
+	}
+	return tx.Commit(ctx)
 }
 
 func (r *Repository) Salaries(ctx context.Context, storeID, employeeID string) ([]SalaryPayment, error) {
