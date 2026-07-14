@@ -1,0 +1,118 @@
+package auth
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Repository struct{ db *pgxpool.Pool }
+
+func NewRepository(db *pgxpool.Pool) *Repository { return &Repository{db: db} }
+
+func (r *Repository) FindUserByUsername(ctx context.Context, username string) (User, error) {
+	var user User
+	var permissionsJSON []byte
+	err := r.db.QueryRow(ctx, `SELECT u.id,u.store_id,u.role_id,ro.code,u.username,u.full_name,u.password_hash,u.status,ro.permissions,u.locked_until
+		FROM users u JOIN roles ro ON ro.id=u.role_id WHERE lower(u.username)=lower($1)`, username).
+		Scan(&user.ID, &user.StoreID, &user.RoleID, &user.RoleCode, &user.Username, &user.FullName, &user.PasswordHash, &user.Status, &permissionsJSON, &user.LockedUntil)
+	if err != nil {
+		return User{}, err
+	}
+	_ = json.Unmarshal(permissionsJSON, &user.Permissions)
+	return user, nil
+}
+
+func (r *Repository) FindUserByID(ctx context.Context, id string) (User, error) {
+	var user User
+	var permissionsJSON []byte
+	err := r.db.QueryRow(ctx, `SELECT u.id,u.store_id,u.role_id,ro.code,u.username,u.full_name,u.password_hash,u.status,ro.permissions,u.locked_until
+		FROM users u JOIN roles ro ON ro.id=u.role_id WHERE u.id=$1`, id).
+		Scan(&user.ID, &user.StoreID, &user.RoleID, &user.RoleCode, &user.Username, &user.FullName, &user.PasswordHash, &user.Status, &permissionsJSON, &user.LockedUntil)
+	if err != nil {
+		return User{}, err
+	}
+	_ = json.Unmarshal(permissionsJSON, &user.Permissions)
+	return user, nil
+}
+
+func (r *Repository) RegisterDevice(ctx context.Context, storeID, code, name, fingerprintHash string) (string, error) {
+	var id string
+	err := r.db.QueryRow(ctx, `INSERT INTO devices(store_id,code,name,fingerprint_hash) VALUES($1,$2,$3,$4)
+		ON CONFLICT(store_id,code) DO UPDATE SET name=EXCLUDED.name,fingerprint_hash=EXCLUDED.fingerprint_hash
+		WHERE devices.status='active' RETURNING id`, storeID, code, name, fingerprintHash).Scan(&id)
+	return id, err
+}
+
+func (r *Repository) SaveRefresh(ctx context.Context, userID, deviceID, hash string, expires time.Time) error {
+	_, err := r.db.Exec(ctx, `INSERT INTO refresh_tokens(user_id,device_id,token_hash,expires_at) VALUES($1,$2,$3,$4)`, userID, deviceID, hash, expires)
+	return err
+}
+
+func (r *Repository) RotateRefresh(ctx context.Context, hash, newHash string, newExpiry time.Time) (User, string, error) {
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return User{}, "", err
+	}
+	defer tx.Rollback(ctx)
+	var userID, deviceID string
+	err = tx.QueryRow(ctx, `UPDATE refresh_tokens SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() RETURNING user_id,device_id`, hash).Scan(&userID, &deviceID)
+	if err != nil {
+		return User{}, "", err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO refresh_tokens(user_id,device_id,token_hash,expires_at) VALUES($1,$2,$3,$4)`, userID, deviceID, newHash, newExpiry); err != nil {
+		return User{}, "", err
+	}
+	var user User
+	var permissionsJSON []byte
+	err = tx.QueryRow(ctx, `SELECT u.id,u.store_id,u.role_id,ro.code,u.username,u.full_name,u.password_hash,u.status,ro.permissions,u.locked_until FROM users u JOIN roles ro ON ro.id=u.role_id WHERE u.id=$1 AND u.status='active'`, userID).
+		Scan(&user.ID, &user.StoreID, &user.RoleID, &user.RoleCode, &user.Username, &user.FullName, &user.PasswordHash, &user.Status, &permissionsJSON, &user.LockedUntil)
+	if err != nil {
+		return User{}, "", err
+	}
+	_ = json.Unmarshal(permissionsJSON, &user.Permissions)
+	if err = tx.Commit(ctx); err != nil {
+		return User{}, "", err
+	}
+	return user, deviceID, nil
+}
+
+func (r *Repository) RevokeRefresh(ctx context.Context, hash string) error {
+	_, err := r.db.Exec(ctx, `UPDATE refresh_tokens SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL`, hash)
+	return err
+}
+func (r *Repository) RecordLoginSuccess(ctx context.Context, userID string) {
+	_, _ = r.db.Exec(ctx, `UPDATE users SET failed_login_count=0,locked_until=NULL,last_login_at=now() WHERE id=$1`, userID)
+}
+func (r *Repository) RecordLoginFailure(ctx context.Context, userID string) {
+	_, _ = r.db.Exec(ctx, `UPDATE users SET failed_login_count=failed_login_count+1,locked_until=CASE WHEN failed_login_count+1>=5 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1`, userID)
+}
+
+func (r *Repository) BootstrapOwner(ctx context.Context, username, fullName, passwordHash string) (User, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return User{}, err
+	}
+	defer tx.Rollback(ctx)
+	var storeID string
+	if err = tx.QueryRow(ctx, `SELECT s.id FROM stores s
+		WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.store_id=s.id)
+		ORDER BY s.created_at LIMIT 1 FOR UPDATE`).Scan(&storeID); err != nil {
+		return User{}, err
+	}
+	var roleID string
+	if err = tx.QueryRow(ctx, `SELECT id FROM roles WHERE store_id=$1 AND code='owner'`, storeID).Scan(&roleID); err != nil {
+		return User{}, err
+	}
+	var id string
+	if err = tx.QueryRow(ctx, `INSERT INTO users(store_id,role_id,username,full_name,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id`, storeID, roleID, username, fullName, passwordHash).Scan(&id); err != nil {
+		return User{}, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return User{}, err
+	}
+	return r.FindUserByID(ctx, id)
+}

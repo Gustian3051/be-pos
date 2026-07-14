@@ -1,0 +1,121 @@
+package customer
+
+import (
+	"context"
+	"errors"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"strconv"
+	"strings"
+	"time"
+)
+
+var ErrExcessPayment = errors.New("payment exceeds balance")
+
+type Repository struct{ db *pgxpool.Pool }
+
+func NewRepository(db *pgxpool.Pool) *Repository { return &Repository{db: db} }
+func (r *Repository) List(ctx context.Context, storeID, q string, limit, offset int) ([]Customer, error) {
+	rows, e := r.db.Query(ctx, `SELECT id,code,name,phone,address,credit_limit,blocked,status,version,created_at,updated_at FROM customers WHERE store_id=$1 AND ($2='' OR name ILIKE '%'||$2||'%' OR code ILIKE '%'||$2||'%' OR phone ILIKE '%'||$2||'%') ORDER BY name LIMIT $3 OFFSET $4`, storeID, q, limit, offset)
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	out := []Customer{}
+	for rows.Next() {
+		var v Customer
+		if e = rows.Scan(&v.ID, &v.Code, &v.Name, &v.Phone, &v.Address, &v.CreditLimit, &v.Blocked, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt); e != nil {
+			return nil, e
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+func (r *Repository) Create(ctx context.Context, storeID string, in Input) (Customer, error) {
+	var v Customer
+	e := r.db.QueryRow(ctx, `INSERT INTO customers(store_id,code,name,phone,address,credit_limit,blocked) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,code,name,phone,address,credit_limit,blocked,status,version,created_at,updated_at`, storeID, in.Code, in.Name, in.Phone, in.Address, in.CreditLimit, in.Blocked).Scan(&v.ID, &v.Code, &v.Name, &v.Phone, &v.Address, &v.CreditLimit, &v.Blocked, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
+	return v, e
+}
+func (r *Repository) Update(ctx context.Context, storeID, id string, in Input) (Customer, error) {
+	if in.Status == "" {
+		in.Status = "active"
+	}
+	var v Customer
+	e := r.db.QueryRow(ctx, `UPDATE customers SET code=$3,name=$4,phone=$5,address=$6,credit_limit=$7,blocked=$8,status=$9 WHERE id=$1 AND store_id=$2 AND version=$10 RETURNING id,code,name,phone,address,credit_limit,blocked,status,version,created_at,updated_at`, id, storeID, in.Code, in.Name, in.Phone, in.Address, in.CreditLimit, in.Blocked, in.Status, in.Version).Scan(&v.ID, &v.Code, &v.Name, &v.Phone, &v.Address, &v.CreditLimit, &v.Blocked, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
+	return v, e
+}
+func (r *Repository) ListReceivables(ctx context.Context, storeID, status string, overdue bool, limit, offset int) ([]Receivable, error) {
+	rows, e := r.db.Query(ctx, `SELECT r.id,r.customer_id,c.name,r.sale_id,s.number,r.original_amount,r.paid_amount,r.balance,r.due_date,r.status,r.created_at,r.updated_at FROM receivables r JOIN customers c ON c.id=r.customer_id JOIN sales s ON s.id=r.sale_id WHERE r.store_id=$1 AND ($2='' OR r.status=$2) AND (NOT $3 OR r.status='open' AND r.due_date<CURRENT_DATE) ORDER BY r.due_date NULLS LAST,r.created_at LIMIT $4 OFFSET $5`, storeID, status, overdue, limit, offset)
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	out := []Receivable{}
+	for rows.Next() {
+		var v Receivable
+		if e = rows.Scan(&v.ID, &v.CustomerID, &v.CustomerName, &v.SaleID, &v.SaleNumber, &v.OriginalAmount, &v.PaidAmount, &v.Balance, &v.DueDate, &v.Status, &v.CreatedAt, &v.UpdatedAt); e != nil {
+			return nil, e
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+func (r *Repository) Pay(ctx context.Context, storeID, userID, receivableID string, in PaymentInput) (Receivable, error) {
+	tx, e := r.db.BeginTx(ctx, pgx.TxOptions{})
+	if e != nil {
+		return Receivable{}, e
+	}
+	defer tx.Rollback(ctx)
+	var v Receivable
+	e = tx.QueryRow(ctx, `SELECT r.id,r.customer_id,c.name,r.sale_id,s.number,r.original_amount,r.paid_amount,r.balance,r.due_date,r.status,r.created_at,r.updated_at FROM receivables r JOIN customers c ON c.id=r.customer_id JOIN sales s ON s.id=r.sale_id WHERE r.id=$1 AND r.store_id=$2 AND r.status='open' FOR UPDATE`, receivableID, storeID).Scan(&v.ID, &v.CustomerID, &v.CustomerName, &v.SaleID, &v.SaleNumber, &v.OriginalAmount, &v.PaidAmount, &v.Balance, &v.DueDate, &v.Status, &v.CreatedAt, &v.UpdatedAt)
+	if e != nil {
+		return Receivable{}, e
+	}
+	if in.Amount > v.Balance {
+		return Receivable{}, ErrExcessPayment
+	}
+	if in.Method == "cash" && in.ShiftID == nil {
+		return Receivable{}, errors.New("cash payment requires shift")
+	}
+	newBalance := v.Balance - in.Amount
+	status := "open"
+	if newBalance == 0 {
+		status = "paid"
+	}
+	e = tx.QueryRow(ctx, `UPDATE receivables SET paid_amount=paid_amount+$2,balance=$3,status=$4,updated_at=now() WHERE id=$1 RETURNING paid_amount,balance,status,updated_at`, receivableID, in.Amount, newBalance, status).Scan(&v.PaidAmount, &v.Balance, &v.Status, &v.UpdatedAt)
+	if e != nil {
+		return Receivable{}, e
+	}
+	if _, e = tx.Exec(ctx, `INSERT INTO payments(store_id,receivable_id,shift_id,method,amount,reference,direction,received_by,paid_at) VALUES($1,$2,$3,$4,$5,$6,'in',$7,now())`, storeID, receivableID, in.ShiftID, in.Method, in.Amount, in.Reference, userID); e != nil {
+		return Receivable{}, e
+	}
+	if e = tx.Commit(ctx); e != nil {
+		return Receivable{}, e
+	}
+	return v, nil
+}
+func (r *Repository) Reminder(ctx context.Context, storeID, id string) (map[string]any, error) {
+	var name, phone string
+	var balance int64
+	var due *time.Time
+	e := r.db.QueryRow(ctx, `SELECT c.name,c.phone,r.balance,r.due_date FROM receivables r JOIN customers c ON c.id=r.customer_id WHERE r.id=$1 AND r.store_id=$2 AND r.status='open'`, id, storeID).Scan(&name, &phone, &balance, &due)
+	if e != nil {
+		return nil, e
+	}
+	message := "Yth. " + name + ", pengingat saldo utang Anda di WarungKasir adalah Rp" + formatRupiah(balance) + "."
+	if due != nil {
+		message += " Jatuh tempo " + due.Format("02-01-2006") + "."
+	}
+	return map[string]any{"phone": phone, "message": message, "requires_manual_confirmation": true}, nil
+}
+func formatRupiah(v int64) string {
+	raw := strconv.FormatInt(v, 10)
+	var b strings.Builder
+	for i, ch := range raw {
+		if i > 0 && (len(raw)-i)%3 == 0 {
+			b.WriteByte('.')
+		}
+		b.WriteRune(ch)
+	}
+	return b.String()
+}

@@ -1,0 +1,41 @@
+name: backend-ci
+
+on:
+  push:
+    branches: [main, develop, "feature/**", "release/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: warungkasir_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d warungkasir_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/warungkasir_test?sslmode=disable
+      JWT_SECRET: 12345678901234567890123456789012
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+          cache: true
+      - run: go mod download
+      - run: go install github.com/swaggo/swag/cmd/swag@v1.16.4
+      - run: swag init -g cmd/api/main.go -o docs --parseInternal --outputTypes go,json,yaml
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./... -race -coverprofile=coverage.out
+      - run: go build ./cmd/api ./cmd/migrate

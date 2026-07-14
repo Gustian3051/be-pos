@@ -1,0 +1,85 @@
+package inventory
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/pos/backend/internal/platform/audit"
+	"github.com/pos/backend/internal/platform/httpx"
+)
+
+type Handler struct {
+	repo  *Repository
+	audit *audit.Logger
+}
+
+func NewHandler(repo *Repository, auditLog *audit.Logger) *Handler {
+	return &Handler{repo: repo, audit: auditLog}
+}
+func (h *Handler) Balances(c *gin.Context) {
+	limit, offset := httpx.Page(c)
+	low, _ := strconv.ParseBool(c.Query("low_stock"))
+	v, e := h.repo.ListBalances(c, c.GetString("store_id"), c.Query("q"), low, limit, offset)
+	if e != nil {
+		httpx.DatabaseError(c, e)
+		return
+	}
+	httpx.OK(c, v)
+}
+func (h *Handler) Card(c *gin.Context) {
+	limit, offset := httpx.Page(c)
+	v, e := h.repo.Card(c, c.GetString("store_id"), c.Param("product_id"), limit, offset)
+	if e != nil {
+		httpx.DatabaseError(c, e)
+		return
+	}
+	httpx.OK(c, v)
+}
+func (h *Handler) Adjust(c *gin.Context) {
+	var in AdjustmentInput
+	if c.ShouldBindJSON(&in) != nil {
+		httpx.Validation(c, map[string]string{"body": "mutasi stok tidak valid"})
+		return
+	}
+	v, e := h.repo.Adjust(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), in)
+	if errors.Is(e, ErrNegativeStock) {
+		httpx.Fail(c, http.StatusConflict, "insufficient_stock", "stok tidak mencukupi")
+		return
+	}
+	if errors.Is(e, ErrInvalidMovement) {
+		httpx.Fail(c, http.StatusUnprocessableEntity, "invalid_stock_movement", "jenis, jumlah, atau batch penyesuaian stok tidak valid")
+		return
+	}
+	if e != nil {
+		httpx.DatabaseError(c, e)
+		return
+	}
+	h.audit.Write(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), "inventory.adjust", "stock_movement", v.ID, nil, v, in.Reason, c.GetString("request_id"))
+	httpx.Created(c, v)
+}
+func (h *Handler) CreateOpname(c *gin.Context) {
+	var in OpnameInput
+	if c.ShouldBindJSON(&in) != nil {
+		httpx.Validation(c, map[string]string{"body": "data stok opname tidak valid"})
+		return
+	}
+	id, e := h.repo.CreateOpname(c, c.GetString("store_id"), c.GetString("user_id"), in.Notes, in.Items)
+	if e != nil {
+		httpx.DatabaseError(c, e)
+		return
+	}
+	h.audit.Write(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), "opname.create", "stock_opname", id, nil, in, in.Notes, c.GetString("request_id"))
+	httpx.Created(c, gin.H{"id": id, "status": "draft"})
+}
+func (h *Handler) ConfirmOpname(c *gin.Context) {
+	e := h.repo.ConfirmOpname(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), c.Param("id"))
+	if e != nil {
+		httpx.DatabaseError(c, e)
+		return
+	}
+	h.audit.Write(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), "opname.confirm", "stock_opname", c.Param("id"), nil, map[string]string{"status": "confirmed"}, "", c.GetString("request_id"))
+	httpx.OK(c, gin.H{"id": c.Param("id"), "status": "confirmed"})
+}

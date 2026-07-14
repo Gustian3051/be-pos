@@ -1,0 +1,29 @@
+package catalog
+
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/pos/backend/internal/auth"
+	"github.com/pos/backend/internal/platform/audit"
+)
+
+func Register(r *gin.Engine, db *pgxpool.Pool, auditLog *audit.Logger, tokens *auth.TokenManager) {
+	repo := NewRepository(db)
+	handler := NewHandler(repo, NewService(repo), auditLog)
+	g := r.Group("/api/v1")
+	g.Use(auth.RequireAuth(tokens))
+	g.GET("/categories", handler.Categories)
+	g.POST("/categories", auth.RequirePermission("product.manage"), handler.CreateCategory)
+	g.PUT("/categories/:id", auth.RequirePermission("product.manage"), handler.UpdateCategory)
+	g.GET("/units", handler.Units)
+	g.POST("/units", auth.RequirePermission("product.manage"), handler.CreateUnit)
+	g.GET("/products", handler.Products)
+	g.GET("/products/:id", handler.Product)
+	g.POST("/products", auth.RequirePermission("product.manage"), handler.CreateProduct)
+	g.PUT("/products/:id", auth.RequirePermission("product.manage"), handler.UpdateProduct)
+	g.DELETE("/products/:id", auth.RequireRole("owner"), handler.DeleteProduct)
+	g.POST("/products/:id/units", auth.RequirePermission("product.manage"), handler.AddUnit)
+	g.POST("/product-units/:unit_id/price-rules", auth.RequirePermission("product.manage"), handler.AddPriceRule)
+	g.GET("/product-units/:unit_id/price-rules", handler.PriceRules)
+}
