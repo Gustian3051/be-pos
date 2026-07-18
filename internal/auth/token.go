@@ -1,14 +1,18 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Claims struct {
@@ -20,13 +24,54 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+var ErrInactiveSession = errors.New("inactive session")
+
 type TokenManager struct {
 	secret                []byte
 	accessTTL, offlineTTL time.Duration
+	db                    *pgxpool.Pool
 }
 
 func NewTokenManager(secret string, accessTTL, offlineTTL time.Duration) *TokenManager {
 	return &TokenManager{secret: []byte(secret), accessTTL: accessTTL, offlineTTL: offlineTTL}
+}
+
+func (m *TokenManager) WithDatabase(db *pgxpool.Pool) *TokenManager {
+	m.db = db
+	return m
+}
+
+// ResolveActiveSession verifies account and device status on every protected
+// request. It also refreshes role and permissions from the database so changes
+// in Administration take effect immediately, not only after the JWT expires.
+func (m *TokenManager) ResolveActiveSession(ctx context.Context, claims Claims) (Claims, error) {
+	if m.db == nil {
+		return claims, nil
+	}
+	var roleCode, userStatus, deviceStatus string
+	var permissionsJSON []byte
+	err := m.db.QueryRow(ctx, `SELECT r.code,r.permissions,u.status,d.status
+		FROM users u
+		JOIN roles r ON r.id=u.role_id AND r.store_id=u.store_id
+		JOIN devices d ON d.id=$3 AND d.store_id=u.store_id
+		WHERE u.id=$1 AND u.store_id=$2`, claims.Subject, claims.StoreID, claims.DeviceID).
+		Scan(&roleCode, &permissionsJSON, &userStatus, &deviceStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Claims{}, ErrInactiveSession
+	}
+	if err != nil {
+		return Claims{}, err
+	}
+	if userStatus != "active" || deviceStatus != "active" {
+		return Claims{}, ErrInactiveSession
+	}
+	var permissions []string
+	if err = json.Unmarshal(permissionsJSON, &permissions); err != nil {
+		return Claims{}, err
+	}
+	claims.Role = roleCode
+	claims.Permissions = permissions
+	return claims, nil
 }
 
 func (m *TokenManager) Access(user User, deviceID string) (string, time.Time, error) {

@@ -11,7 +11,8 @@ Rilis ini merupakan satu source tree utuh; tidak ada pembagian part atau keterga
 - Pelanggan, piutang, pemasok, pembelian, utang, dan pembayaran.
 - Sif, rekonsiliasi kas, pergerakan kas, laporan, ekspor CSV, dan sinkronisasi.
 - Administrasi pengguna, toko, perangkat, audit log, health check, backup, Docker, dan CI.
-- Dokumentasi Swaggo untuk 55 path dan 66 operasi API.
+- Alur akun karyawan dua tahap: akun dibuat pada toko aktif melalui Administrasi, kemudian dihubungkan pada Karyawan & Gaji dengan kode otomatis per toko.
+- Dokumentasi Swaggo untuk 63 path dan 81 operasi API.
 
 ## URL penting
 

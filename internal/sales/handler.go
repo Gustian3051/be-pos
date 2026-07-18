@@ -39,6 +39,10 @@ func (h *Handler) Create(c *gin.Context) {
 			httpx.Fail(c, http.StatusUnprocessableEntity, "payment_mismatch", "jumlah pembayaran tidak sama dengan total")
 		case errors.Is(e, ErrApprovalRequired):
 			httpx.Fail(c, http.StatusForbidden, "approval_required", "transaksi membutuhkan persetujuan supervisor")
+		case errors.Is(e, ErrInvalidSale):
+			httpx.Fail(c, http.StatusUnprocessableEntity, "invalid_sale", "produk, resep, jumlah, atau pembayaran transaksi tidak valid")
+		case errors.Is(e, ErrShiftRequired):
+			httpx.Fail(c, http.StatusConflict, "shift_required", "transaksi tunai wajib memakai sif kasir aktif")
 		default:
 			httpx.DatabaseError(c, e)
 		}
@@ -67,14 +71,14 @@ func (h *Handler) Receipt(c *gin.Context) {
 	httpx.OK(c, v)
 }
 func (h *Handler) List(c *gin.Context) {
-	limit, offset := httpx.Page(c)
+	page := httpx.Pagination(c)
 	from, to := period(c)
-	v, e := h.repo.List(c, c.GetString("store_id"), c.Query("q"), from, to, limit, offset)
+	v, e := h.repo.List(c, c.GetString("store_id"), c.Query("q"), from, to, page.Limit+1, page.Offset)
 	if e != nil {
 		httpx.DatabaseError(c, e)
 		return
 	}
-	httpx.OK(c, v)
+	httpx.OKPage(c, v, page)
 }
 func (h *Handler) Return(c *gin.Context) {
 	var in ReturnInput
@@ -86,6 +90,10 @@ func (h *Handler) Return(c *gin.Context) {
 	if e != nil {
 		if errors.Is(e, ErrInvalidSale) || errors.Is(e, ErrConflict) {
 			httpx.Fail(c, http.StatusConflict, "invalid_return", "jumlah atau status retur tidak valid")
+			return
+		}
+		if errors.Is(e, ErrShiftRequired) {
+			httpx.Fail(c, http.StatusConflict, "shift_required", "retur tunai wajib memakai sif kasir aktif")
 			return
 		}
 		httpx.DatabaseError(c, e)

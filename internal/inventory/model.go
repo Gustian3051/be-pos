@@ -14,6 +14,9 @@ type Balance struct {
 type Movement struct {
 	ID                string    `json:"id"`
 	ProductID         string    `json:"product_id"`
+	ProductUnitID     *string   `json:"product_unit_id"`
+	UnitName          *string   `json:"unit_name"`
+	UnitQuantityMilli *int64    `json:"unit_quantity_milli"`
 	BatchID           *string   `json:"batch_id"`
 	DeviceID          *string   `json:"device_id"`
 	MovementType      string    `json:"movement_type"`
@@ -29,6 +32,7 @@ type Movement struct {
 type AdjustmentInput struct {
 	ID            string     `json:"id" binding:"required,uuid"`
 	ProductID     string     `json:"product_id" binding:"required,uuid"`
+	ProductUnitID string     `json:"product_unit_id" binding:"omitempty,uuid"`
 	MovementType  string     `json:"movement_type" binding:"required,oneof=opening adjustment damage loss personal_use"`
 	QuantityMilli int64      `json:"quantity_milli" binding:"required,ne=0"`
 	Reason        string     `json:"reason" binding:"required,min=3,max=500"`
@@ -42,5 +46,5 @@ type OpnameItemInput struct {
 }
 type OpnameInput struct {
 	Notes string            `json:"notes"`
-	Items []OpnameItemInput `json:"items" binding:"required,min=1,dive"`
+	Items []OpnameItemInput `json:"items" binding:"omitempty,dive"`
 }

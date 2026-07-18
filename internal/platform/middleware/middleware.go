@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"compress/gzip"
 	"crypto/subtle"
 	"log/slog"
 	"net/http"
@@ -56,6 +57,41 @@ func BodyLimit(max int64) gin.HandlerFunc {
 	}
 }
 
+type gzipResponseWriter struct {
+	gin.ResponseWriter
+	writer *gzip.Writer
+}
+
+func (w *gzipResponseWriter) Write(data []byte) (int, error) {
+	w.Header().Del("Content-Length")
+	return w.writer.Write(data)
+}
+
+func (w *gzipResponseWriter) WriteString(data string) (int, error) {
+	w.Header().Del("Content-Length")
+	return w.writer.Write([]byte(data))
+}
+
+func Gzip() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !strings.Contains(c.GetHeader("Accept-Encoding"), "gzip") || c.Request.Method == http.MethodHead {
+			c.Next()
+			return
+		}
+
+		writer := gzip.NewWriter(c.Writer)
+		original := c.Writer
+		c.Header("Content-Encoding", "gzip")
+		c.Header("Vary", "Accept-Encoding")
+		c.Writer = &gzipResponseWriter{ResponseWriter: original, writer: writer}
+		defer func() {
+			_ = writer.Close()
+			c.Writer = original
+		}()
+		c.Next()
+	}
+}
+
 func SecurityHeaders() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("X-Content-Type-Options", "nosniff")
@@ -92,14 +128,20 @@ type bucket struct {
 	resetAt time.Time
 }
 type RateLimiter struct {
-	mu      sync.Mutex
-	limit   int
-	window  time.Duration
-	buckets map[string]bucket
+	mu          sync.Mutex
+	limit       int
+	window      time.Duration
+	buckets     map[string]bucket
+	lastCleanup time.Time
 }
 
 func NewRateLimiter(limit int, window time.Duration) *RateLimiter {
-	return &RateLimiter{limit: limit, window: window, buckets: make(map[string]bucket)}
+	return &RateLimiter{
+		limit:       limit,
+		window:      window,
+		buckets:     make(map[string]bucket),
+		lastCleanup: time.Now(),
+	}
 }
 
 func (r *RateLimiter) Middleware() gin.HandlerFunc {
@@ -107,6 +149,14 @@ func (r *RateLimiter) Middleware() gin.HandlerFunc {
 		key := c.ClientIP()
 		now := time.Now()
 		r.mu.Lock()
+		if now.Sub(r.lastCleanup) >= r.window {
+			for bucketKey, existing := range r.buckets {
+				if now.After(existing.resetAt) {
+					delete(r.buckets, bucketKey)
+				}
+			}
+			r.lastCleanup = now
+		}
 		b := r.buckets[key]
 		if now.After(b.resetAt) {
 			b = bucket{resetAt: now.Add(r.window)}

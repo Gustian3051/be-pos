@@ -20,23 +20,23 @@ func NewHandler(repo *Repository, auditLog *audit.Logger) *Handler {
 	return &Handler{repo: repo, audit: auditLog}
 }
 func (h *Handler) Balances(c *gin.Context) {
-	limit, offset := httpx.Page(c)
+	page := httpx.Pagination(c)
 	low, _ := strconv.ParseBool(c.Query("low_stock"))
-	v, e := h.repo.ListBalances(c, c.GetString("store_id"), c.Query("q"), low, limit, offset)
+	v, e := h.repo.ListBalances(c, c.GetString("store_id"), c.Query("q"), low, page.Limit+1, page.Offset)
 	if e != nil {
 		httpx.DatabaseError(c, e)
 		return
 	}
-	httpx.OK(c, v)
+	httpx.OKPage(c, v, page)
 }
 func (h *Handler) Card(c *gin.Context) {
-	limit, offset := httpx.Page(c)
-	v, e := h.repo.Card(c, c.GetString("store_id"), c.Param("product_id"), limit, offset)
+	page := httpx.Pagination(c)
+	v, e := h.repo.Card(c, c.GetString("store_id"), c.Param("product_id"), page.Limit+1, page.Offset)
 	if e != nil {
 		httpx.DatabaseError(c, e)
 		return
 	}
-	httpx.OK(c, v)
+	httpx.OKPage(c, v, page)
 }
 func (h *Handler) Adjust(c *gin.Context) {
 	var in AdjustmentInput

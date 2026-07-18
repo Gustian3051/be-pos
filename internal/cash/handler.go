@@ -41,7 +41,7 @@ func (h *Handler) Close(c *gin.Context) {
 		httpx.Validation(c, map[string]string{"body": "jumlah kas fisik tidak valid"})
 		return
 	}
-	v, e := h.repo.Close(c, c.GetString("store_id"), c.GetString("user_id"), c.Param("id"), in.ActualAmount)
+	v, e := h.repo.Close(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), c.Param("id"), in.ActualAmount)
 	if e != nil {
 		httpx.DatabaseError(c, e)
 		return

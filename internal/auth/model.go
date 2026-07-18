@@ -23,10 +23,11 @@ type LoginInput struct {
 	DeviceFingerprint string `json:"device_fingerprint" binding:"omitempty,min=16"`
 }
 
-type BootstrapInput struct {
-	Username string `json:"username" binding:"required,min=3,max=80"`
-	FullName string `json:"full_name" binding:"required,max=150"`
-	Password string `json:"password" binding:"required,min=12,max=128"`
+type RegisterInput struct {
+	StoreName string `json:"store_name"`
+	Username  string `json:"username"`
+	FullName  string `json:"full_name"`
+	Password  string `json:"password"`
 }
 
 type TokenResponse struct {

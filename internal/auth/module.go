@@ -16,13 +16,14 @@ type Module struct {
 }
 
 func Register(r *gin.Engine, cfg config.Config, db *pgxpool.Pool, auditLog *audit.Logger) *Module {
-	tokens := NewTokenManager(cfg.JWTSecret, cfg.AccessTokenTTL, cfg.OfflineGrantTTL)
+	tokens := NewTokenManager(cfg.JWTSecret, cfg.AccessTokenTTL, cfg.OfflineGrantTTL).WithDatabase(db)
 	repo := NewRepository(db)
 	service := NewService(repo, tokens, cfg.RefreshTokenTTL)
 	handler := NewHandler(service, repo, auditLog)
 	limiter := platformmw.NewRateLimiter(cfg.LoginRateLimit, cfg.LoginRateWindow)
 	public := r.Group("/api/v1/auth")
-	public.POST("/bootstrap", handler.Bootstrap)
+	public.POST("/register", handler.Register)
+	public.POST("/bootstrap", handler.Register)
 	public.POST("/login", limiter.Middleware(), handler.Login)
 	public.POST("/refresh", handler.Refresh)
 	public.POST("/logout", handler.Logout)

@@ -20,12 +20,12 @@ tags:
   - name: Administration
   - name: Employees & Payroll
 paths:
-  /auth/bootstrap:
+  /auth/register:
     post:
       tags: [Auth]
       security: []
-      summary: Membuat akun pemilik pertama pada instalasi baru
-      requestBody: {$ref: '#/components/requestBodies/BootstrapBody'}
+      summary: Mendaftarkan toko dan akun pemilik baru
+      requestBody: {$ref: '#/components/requestBodies/RegisterBody'}
       responses: {'201': {$ref: '#/components/responses/Success'}, '409': {$ref: '#/components/responses/Error'}}
   /auth/login:
     post:
@@ -133,15 +133,27 @@ paths:
     put: {tags: [Purchasing], summary: Ubah pemasok, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /purchases:
     get: {tags: [Purchasing], summary: Daftar pembelian, responses: {'200': {$ref: '#/components/responses/Success'}}}
-    post: {tags: [Purchasing], summary: Catat pembelian draft, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}}}
+    post: {tags: [Purchasing], summary: Catat pembelian dengan pembayaran penuh atau sebagian, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}}}
   /purchases/suggestions:
     get: {tags: [Purchasing], summary: Saran pemesanan berdasarkan stok minimum, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /purchases/{id}/receive:
     post: {tags: [Purchasing], summary: Terima barang tambah stok batch dan HPP, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /purchases/{id}/returns:
     post: {tags: [Purchasing], summary: Retur pembelian dan koreksi kewajiban, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}}}
+  /payables:
+    get: {tags: [Purchasing], summary: Daftar hutang pemasok dari pembelian atau pencatatan manual, responses: {'200': {$ref: '#/components/responses/Success'}}}
+    post: {tags: [Purchasing], summary: Catat hutang pemasok secara manual, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}, '422': {$ref: '#/components/responses/Error'}}}
   /payables/{id}/payments:
-    post: {tags: [Purchasing], summary: Bayar utang pemasok, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}}}
+    get: {tags: [Purchasing], summary: Riwayat cicilan hutang pemasok, parameters: [{$ref: '#/components/parameters/ID'}], responses: {'200': {$ref: '#/components/responses/Success'}}}
+    post: {tags: [Purchasing], summary: Bayar cicilan hutang pemasok, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}, '409': {$ref: '#/components/responses/Error'}}}
+  /supplier-receivables:
+    get: {tags: [Purchasing], summary: Daftar piutang kepada pemasok, responses: {'200': {$ref: '#/components/responses/Success'}}}
+    post: {tags: [Purchasing], summary: Catat piutang pemasok secara manual, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}, '422': {$ref: '#/components/responses/Error'}}}
+  /supplier-receivables/{id}/payments:
+    get: {tags: [Purchasing], summary: Riwayat penerimaan cicilan piutang pemasok, parameters: [{$ref: '#/components/parameters/ID'}], responses: {'200': {$ref: '#/components/responses/Success'}}}
+    post: {tags: [Purchasing], summary: Terima cicilan piutang pemasok, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}, '409': {$ref: '#/components/responses/Error'}}}
+  /supplier-debts/summary:
+    get: {tags: [Purchasing], summary: Ringkasan hutang dan piutang pemasok, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /shifts/current:
     get: {tags: [Cash], summary: Sif aktif perangkat, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /shifts:
@@ -180,7 +192,7 @@ paths:
     get: {tags: [Administration], summary: Daftar role dan permission, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /admin/users:
     get: {tags: [Administration], summary: Daftar pengguna, responses: {'200': {$ref: '#/components/responses/Success'}}}
-    post: {tags: [Administration], summary: Buat pengguna, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}}}
+    post: {tags: [Administration], summary: Buat akun pengguna pada toko aktif, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}}}
   /admin/users/{id}:
     put: {tags: [Administration], summary: Ubah role atau status pengguna, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /admin/users/{id}/reset-password:
@@ -194,12 +206,12 @@ paths:
     get: {tags: [Administration], summary: Audit log append-only, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /employees:
     get: {tags: [Employees & Payroll], summary: Daftar karyawan khusus pemilik, responses: {'200': {$ref: '#/components/responses/Success'}}}
-    post: {tags: [Employees & Payroll], summary: Tambah karyawan, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}, '409': {$ref: '#/components/responses/Error'}}}
+    post: {tags: [Employees & Payroll], summary: Hubungkan akun dan buat kode karyawan otomatis, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}, '409': {$ref: '#/components/responses/Error'}}}
   /employees/{id}:
-    put: {tags: [Employees & Payroll], summary: Ubah profil status dan gaji bulanan karyawan, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
+    put: {tags: [Employees & Payroll], summary: Ubah akun terkait status dan sistem gaji karyawan, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /employees/{id}/salaries:
     get: {tags: [Employees & Payroll], summary: Riwayat pembayaran gaji karyawan, parameters: [{$ref: '#/components/parameters/ID'}], responses: {'200': {$ref: '#/components/responses/Success'}}}
-    post: {tags: [Employees & Payroll], summary: Catat pembayaran gaji bulanan, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}, '409': {$ref: '#/components/responses/Error'}}}
+    post: {tags: [Employees & Payroll], summary: Catat pembayaran gaji bulanan harian atau per jam, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}, '409': {$ref: '#/components/responses/Error'}}}
   /employees/{id}/salaries/{salary_id}:
     delete:
       tags: [Employees & Payroll]
@@ -219,11 +231,11 @@ components:
     Page: {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
   requestBodies:
-    BootstrapBody:
+    RegisterBody:
       required: true
       content:
         application/json:
-          schema: {$ref: '#/components/schemas/BootstrapRequest'}
+          schema: {$ref: '#/components/schemas/RegisterRequest'}
     LoginBody:
       required: true
       content:
@@ -246,10 +258,11 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Envelope'}
   schemas:
-    BootstrapRequest:
+    RegisterRequest:
       type: object
-      required: [username, full_name, password]
+      required: [store_name, username, full_name, password]
       properties:
+        store_name: {type: string, minLength: 2, maxLength: 150, example: Toko Sumber Rezeki}
         username: {type: string, minLength: 3, maxLength: 80, example: pemilik}
         full_name: {type: string, maxLength: 150, example: Pemilik Warung}
         password: {type: string, format: password, minLength: 12, maxLength: 128, example: rahasia-kuat-123}

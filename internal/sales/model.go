@@ -6,11 +6,14 @@ type ItemInput struct {
 	ProductUnitID string `json:"product_unit_id" binding:"required,uuid"`
 	QuantityMilli int64  `json:"quantity_milli" binding:"required,gt=0"`
 	Discount      int64  `json:"discount" binding:"gte=0"`
+	PriceTier     string `json:"price_tier" binding:"omitempty,oneof=general reseller agent"`
 }
 type PaymentInput struct {
-	Method    string `json:"method" binding:"required,oneof=cash transfer qris debt other"`
-	Amount    int64  `json:"amount" binding:"required,gt=0"`
-	Reference string `json:"reference"`
+	Method         string `json:"method" binding:"required,oneof=cash transfer qris debt other"`
+	Amount         int64  `json:"amount" binding:"required,gt=0"`
+	Reference      string `json:"reference"`
+	TenderedAmount int64  `json:"tendered_amount" binding:"gte=0"`
+	ChangeAmount   int64  `json:"change_amount" binding:"gte=0"`
 }
 type CreateInput struct {
 	ID                  string         `json:"id" binding:"required,uuid"`
@@ -60,12 +63,14 @@ type SaleItem struct {
 	CostTotal         int64  `json:"cost_total"`
 }
 type Payment struct {
-	ID        string    `json:"id"`
-	Method    string    `json:"method"`
-	Reference string    `json:"reference"`
-	Direction string    `json:"direction"`
-	Amount    int64     `json:"amount"`
-	PaidAt    time.Time `json:"paid_at"`
+	ID             string    `json:"id"`
+	Method         string    `json:"method"`
+	Reference      string    `json:"reference"`
+	Direction      string    `json:"direction"`
+	Amount         int64     `json:"amount"`
+	TenderedAmount int64     `json:"tendered_amount"`
+	ChangeAmount   int64     `json:"change_amount"`
+	PaidAt         time.Time `json:"paid_at"`
 }
 type Detail struct {
 	Sale     Sale       `json:"sale"`

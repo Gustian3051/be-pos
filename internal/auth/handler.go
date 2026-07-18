@@ -23,20 +23,67 @@ func NewHandler(service *Service, repo *Repository, audit *audit.Logger) *Handle
 	return &Handler{service: service, repo: repo, audit: audit}
 }
 
-func (h *Handler) Bootstrap(c *gin.Context) {
-	var in BootstrapInput
+func (h *Handler) Register(c *gin.Context) {
+	var in RegisterInput
 	if err := c.ShouldBindJSON(&in); err != nil {
 		httpx.Validation(c, map[string]string{"body": err.Error()})
 		return
 	}
-	user, err := h.service.Bootstrap(c, in)
-	if err != nil {
-		httpx.Fail(c, http.StatusConflict, "bootstrap_unavailable", "akun pemilik sudah dibuat atau toko belum tersedia")
+	if fields := normalizeAndValidateRegisterInput(&in); len(fields) > 0 {
+		httpx.Validation(c, fields)
 		return
 	}
-	h.audit.Write(c, user.StoreID, user.ID, "", "auth.bootstrap", "user", user.ID, nil, user, "", c.GetString("request_id"))
+
+	user, err := h.service.Register(c, in)
+	if err != nil {
+		if errors.Is(err, ErrUsernameTaken) {
+			httpx.Fail(c, http.StatusConflict, "username_taken", "nama pengguna sudah digunakan")
+			return
+		}
+		httpx.DatabaseError(c, err)
+		return
+	}
+
+	h.audit.Write(c, user.StoreID, user.ID, "", "auth.register", "user", user.ID, nil, map[string]any{
+		"user":       user,
+		"store_name": in.StoreName,
+	}, "", c.GetString("request_id"))
 	httpx.Created(c, user)
 }
+
+func normalizeAndValidateRegisterInput(in *RegisterInput) map[string]string {
+	in.StoreName = strings.TrimSpace(in.StoreName)
+	in.Username = strings.TrimSpace(in.Username)
+	in.FullName = strings.TrimSpace(in.FullName)
+
+	fields := map[string]string{}
+	if len(in.StoreName) < 2 {
+		fields["store_name"] = "nama toko wajib diisi minimal 2 karakter"
+	}
+	if len(in.StoreName) > 150 {
+		fields["store_name"] = "nama toko maksimal 150 karakter"
+	}
+	if len(in.Username) < 3 {
+		fields["username"] = "nama pengguna wajib diisi minimal 3 karakter"
+	}
+	if len(in.Username) > 80 {
+		fields["username"] = "nama pengguna maksimal 80 karakter"
+	}
+	if len(in.FullName) < 2 {
+		fields["full_name"] = "nama lengkap wajib diisi minimal 2 karakter"
+	}
+	if len(in.FullName) > 150 {
+		fields["full_name"] = "nama lengkap maksimal 150 karakter"
+	}
+	if len(in.Password) < 6 {
+		fields["password"] = "kata sandi wajib diisi minimal 6 karakter"
+	}
+	if len(in.Password) > 64 {
+		fields["password"] = "kata sandi maksimal 128 karakter"
+	}
+	return fields
+}
+
 func (h *Handler) Login(c *gin.Context) {
 	var in LoginInput
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -82,6 +129,7 @@ func applyDeviceDefaults(c *gin.Context, in *LoginInput) {
 		in.DeviceFingerprint = encoded
 	}
 }
+
 func (h *Handler) Refresh(c *gin.Context) {
 	var in struct {
 		RefreshToken string `json:"refresh_token" binding:"required"`
@@ -97,6 +145,7 @@ func (h *Handler) Refresh(c *gin.Context) {
 	}
 	httpx.OK(c, result)
 }
+
 func (h *Handler) Logout(c *gin.Context) {
 	var in struct {
 		RefreshToken string `json:"refresh_token" binding:"required"`
@@ -108,6 +157,7 @@ func (h *Handler) Logout(c *gin.Context) {
 	_ = h.repo.RevokeRefresh(c, HashRefreshToken(in.RefreshToken))
 	httpx.NoContent(c)
 }
+
 func (h *Handler) Me(c *gin.Context) {
 	user, err := h.repo.FindUserByID(c, c.GetString("user_id"))
 	if err != nil {
@@ -116,6 +166,7 @@ func (h *Handler) Me(c *gin.Context) {
 	}
 	httpx.OK(c, user)
 }
+
 func (h *Handler) OfflineGrant(c *gin.Context) {
 	result, err := h.service.OfflineGrant(c, c.GetString("user_id"), c.GetString("device_id"))
 	if err != nil {

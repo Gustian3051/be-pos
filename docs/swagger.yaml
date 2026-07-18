@@ -34,11 +34,11 @@ tags:
 - name: Administration
 - name: Employees & Payroll
 paths:
-  /auth/bootstrap:
+  /auth/register:
     post:
       tags:
       - Auth
-      summary: Membuat akun pemilik pertama pada instalasi baru
+      summary: Mendaftarkan toko dan akun pemilik baru
       produces:
       - application/json
       responses:
@@ -59,7 +59,7 @@ paths:
         required: true
         description: Payload JSON sesuai endpoint
         schema:
-          $ref: '#/definitions/BootstrapRequest'
+          $ref: '#/definitions/RegisterRequest'
   /auth/login:
     post:
       tags:
@@ -831,7 +831,7 @@ paths:
     post:
       tags:
       - Purchasing
-      summary: Catat pembelian draft
+      summary: Catat pembelian dengan pembayaran penuh atau sebagian
       produces:
       - application/json
       responses:
@@ -912,16 +912,73 @@ paths:
         description: Payload JSON sesuai endpoint
         schema:
           $ref: '#/definitions/GenericRequest'
-  /payables/{id}/payments:
+  /payables:
+    get:
+      tags:
+      - Purchasing
+      summary: Daftar hutang pemasok dari pembelian atau pencatatan manual
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Berhasil
+          schema:
+            $ref: '#/definitions/Envelope'
     post:
       tags:
       - Purchasing
-      summary: Bayar utang pemasok
+      summary: Catat hutang pemasok secara manual
       produces:
       - application/json
       responses:
         '201':
           description: Berhasil
+          schema:
+            $ref: '#/definitions/Envelope'
+        '422':
+          description: Gagal
+          schema:
+            $ref: '#/definitions/Envelope'
+      consumes:
+      - application/json
+      parameters:
+      - name: request
+        in: body
+        required: true
+        description: Payload JSON sesuai endpoint
+        schema:
+          $ref: '#/definitions/GenericRequest'
+  /payables/{id}/payments:
+    get:
+      tags:
+      - Purchasing
+      summary: Riwayat cicilan hutang pemasok
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Berhasil
+          schema:
+            $ref: '#/definitions/Envelope'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        type: string
+        format: uuid
+    post:
+      tags:
+      - Purchasing
+      summary: Bayar cicilan hutang pemasok
+      produces:
+      - application/json
+      responses:
+        '201':
+          description: Berhasil
+          schema:
+            $ref: '#/definitions/Envelope'
+        '409':
+          description: Gagal
           schema:
             $ref: '#/definitions/Envelope'
       consumes:
@@ -938,6 +995,101 @@ paths:
         description: Payload JSON sesuai endpoint
         schema:
           $ref: '#/definitions/GenericRequest'
+  /supplier-receivables:
+    get:
+      tags:
+      - Purchasing
+      summary: Daftar piutang kepada pemasok
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Berhasil
+          schema:
+            $ref: '#/definitions/Envelope'
+    post:
+      tags:
+      - Purchasing
+      summary: Catat piutang pemasok secara manual
+      produces:
+      - application/json
+      responses:
+        '201':
+          description: Berhasil
+          schema:
+            $ref: '#/definitions/Envelope'
+        '422':
+          description: Gagal
+          schema:
+            $ref: '#/definitions/Envelope'
+      consumes:
+      - application/json
+      parameters:
+      - name: request
+        in: body
+        required: true
+        description: Payload JSON sesuai endpoint
+        schema:
+          $ref: '#/definitions/GenericRequest'
+  /supplier-receivables/{id}/payments:
+    get:
+      tags:
+      - Purchasing
+      summary: Riwayat penerimaan cicilan piutang pemasok
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Berhasil
+          schema:
+            $ref: '#/definitions/Envelope'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        type: string
+        format: uuid
+    post:
+      tags:
+      - Purchasing
+      summary: Terima cicilan piutang pemasok
+      produces:
+      - application/json
+      responses:
+        '201':
+          description: Berhasil
+          schema:
+            $ref: '#/definitions/Envelope'
+        '409':
+          description: Gagal
+          schema:
+            $ref: '#/definitions/Envelope'
+      consumes:
+      - application/json
+      parameters:
+      - name: id
+        in: path
+        required: true
+        type: string
+        format: uuid
+      - name: request
+        in: body
+        required: true
+        description: Payload JSON sesuai endpoint
+        schema:
+          $ref: '#/definitions/GenericRequest'
+  /supplier-debts/summary:
+    get:
+      tags:
+      - Purchasing
+      summary: Ringkasan hutang dan piutang pemasok
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Berhasil
+          schema:
+            $ref: '#/definitions/Envelope'
   /shifts/current:
     get:
       tags:
@@ -1175,7 +1327,7 @@ paths:
     post:
       tags:
       - Administration
-      summary: Buat pengguna
+      summary: Buat akun pengguna pada toko aktif
       produces:
       - application/json
       responses:
@@ -1317,7 +1469,7 @@ paths:
     post:
       tags:
       - Employees & Payroll
-      summary: Tambah karyawan
+      summary: Hubungkan akun dan buat kode karyawan otomatis
       produces:
       - application/json
       responses:
@@ -1342,7 +1494,7 @@ paths:
     put:
       tags:
       - Employees & Payroll
-      summary: Ubah profil status dan gaji bulanan karyawan
+      summary: Ubah akun terkait status dan sistem gaji karyawan
       produces:
       - application/json
       responses:
@@ -1385,7 +1537,7 @@ paths:
     post:
       tags:
       - Employees & Payroll
-      summary: Catat pembayaran gaji bulanan
+      summary: Catat pembayaran gaji bulanan harian atau per jam
       produces:
       - application/json
       responses:
@@ -1464,13 +1616,19 @@ definitions:
     description: Struktur payload spesifik dijelaskan pada docs/openapi.yaml dan contoh
       endpoint.
     additionalProperties: true
-  BootstrapRequest:
+  RegisterRequest:
     type: object
     required:
+    - store_name
     - username
     - full_name
     - password
     properties:
+      store_name:
+        type: string
+        minLength: 2
+        maxLength: 150
+        example: Toko Sumber Rezeki
       username:
         type: string
         minLength: 3

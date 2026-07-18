@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -20,6 +21,15 @@ func RequireAuth(tokens *TokenManager) gin.HandlerFunc {
 		claims, err := tokens.Parse(parts[1])
 		if err != nil {
 			httpx.Fail(c, http.StatusUnauthorized, "invalid_token", "token tidak valid atau kedaluwarsa")
+			return
+		}
+		claims, err = tokens.ResolveActiveSession(c.Request.Context(), claims)
+		if errors.Is(err, ErrInactiveSession) {
+			httpx.Fail(c, http.StatusUnauthorized, "inactive_session", "akun atau komputer kasir sudah tidak aktif; silakan masuk kembali")
+			return
+		}
+		if err != nil {
+			httpx.Fail(c, http.StatusServiceUnavailable, "session_check_failed", "sesi belum dapat diverifikasi; coba kembali")
 			return
 		}
 		c.Set("user_id", claims.Subject)

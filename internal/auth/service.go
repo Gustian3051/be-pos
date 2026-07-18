@@ -14,6 +14,7 @@ import (
 var ErrInvalidCredentials = errors.New("invalid credentials")
 var ErrInactive = errors.New("inactive account")
 var ErrLocked = errors.New("account temporarily locked")
+var ErrUsernameTaken = errors.New("username already used")
 
 type Service struct {
 	repo       *Repository
@@ -70,12 +71,12 @@ func (s *Service) Refresh(ctx context.Context, raw string) (TokenResponse, error
 	return TokenResponse{AccessToken: access, RefreshToken: newRaw, TokenType: "Bearer", ExpiresAt: expires, User: user}, nil
 }
 
-func (s *Service) Bootstrap(ctx context.Context, input BootstrapInput) (User, error) {
+func (s *Service) Register(ctx context.Context, input RegisterInput) (User, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return User{}, err
 	}
-	return s.repo.BootstrapOwner(ctx, input.Username, input.FullName, string(hash))
+	return s.repo.RegisterStoreOwner(ctx, input.StoreName, input.Username, input.FullName, string(hash))
 }
 
 func (s *Service) OfflineGrant(ctx context.Context, userID, deviceID string) (map[string]any, error) {

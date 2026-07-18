@@ -1,19 +1,19 @@
 package admin
 
 type UserInput struct {
-	RoleID     string  `json:"role_id" binding:"required,uuid"`
-	Username   string  `json:"username" binding:"required,min=3,max=80"`
-	FullName   string  `json:"full_name" binding:"required,max=150"`
-	Password   string  `json:"password" binding:"required,min=12,max=128"`
-	EmployeeID *string `json:"employee_id" binding:"omitempty,uuid"`
+	RoleID   string `json:"role_id"`
+	Username string `json:"username"`
+	FullName string `json:"full_name"`
+	Password string `json:"password"`
 }
+
 type UserUpdate struct {
-	RoleID     string  `json:"role_id" binding:"required,uuid"`
-	FullName   string  `json:"full_name" binding:"required,max=150"`
-	Status     string  `json:"status" binding:"required,oneof=active inactive locked"`
-	Version    int64   `json:"version" binding:"required,gt=0"`
-	EmployeeID *string `json:"employee_id" binding:"omitempty,uuid"`
+	RoleID   string `json:"role_id"`
+	FullName string `json:"full_name"`
+	Status   string `json:"status"`
+	Version  int64  `json:"version"`
 }
+
 type StoreInput struct {
 	Name                         string `json:"name" binding:"required,max=150"`
 	BusinessType                 string `json:"business_type" binding:"required,oneof=grocery cafe_restaurant pharmacy building_materials"`

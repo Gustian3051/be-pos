@@ -26,6 +26,7 @@ type CloseInput struct {
 type MovementInput struct {
 	ShiftID      *string `json:"shift_id"`
 	MovementType string  `json:"movement_type" binding:"required,oneof=income expense capital owner_draw correction"`
+	FundSource   string  `json:"fund_source" binding:"omitempty,oneof=cashier owner"`
 	Direction    string  `json:"direction" binding:"required,oneof=in out"`
 	Amount       int64   `json:"amount" binding:"required,gt=0"`
 	Category     string  `json:"category" binding:"required,max=80"`
@@ -35,6 +36,7 @@ type Movement struct {
 	ID           string    `json:"id"`
 	ShiftID      *string   `json:"shift_id"`
 	MovementType string    `json:"movement_type"`
+	FundSource   string    `json:"fund_source"`
 	Direction    string    `json:"direction"`
 	Amount       int64     `json:"amount"`
 	Category     string    `json:"category"`

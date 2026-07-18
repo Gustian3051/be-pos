@@ -21,9 +21,35 @@ type Envelope struct {
 	Meta  any    `json:"meta,omitempty"`
 }
 
+type PageRequest struct {
+	Page   int
+	Limit  int
+	Offset int
+}
+
+type PageMeta struct {
+	Page    int  `json:"page"`
+	Limit   int  `json:"limit"`
+	HasMore bool `json:"has_more"`
+}
+
 func OK(c *gin.Context, data any)      { c.JSON(http.StatusOK, Envelope{Data: data}) }
 func Created(c *gin.Context, data any) { c.JSON(http.StatusCreated, Envelope{Data: data}) }
 func NoContent(c *gin.Context)         { c.Status(http.StatusNoContent) }
+
+// OKPage returns a stable paginated envelope. Repositories should request
+// Limit+1 rows so this helper can determine whether another page exists
+// without running an additional COUNT(*) query for every request.
+func OKPage[T any](c *gin.Context, items []T, page PageRequest) {
+	hasMore := len(items) > page.Limit
+	if hasMore {
+		items = items[:page.Limit]
+	}
+	c.JSON(http.StatusOK, Envelope{
+		Data: items,
+		Meta: PageMeta{Page: page.Page, Limit: page.Limit, HasMore: hasMore},
+	})
+}
 
 func Fail(c *gin.Context, status int, code, message string) {
 	c.AbortWithStatusJSON(status, Envelope{Error: &Error{Code: code, Message: message}})
@@ -43,8 +69,8 @@ func DatabaseError(c *gin.Context, err error) {
 	Fail(c, http.StatusInternalServerError, "internal_error", "terjadi kesalahan pada server")
 }
 
-func Page(c *gin.Context) (limit, offset int) {
-	limit = integer(c.Query("limit"), 20)
+func Pagination(c *gin.Context) PageRequest {
+	limit := integer(c.Query("limit"), 50)
 	if limit > 100 {
 		limit = 100
 	}
@@ -52,7 +78,13 @@ func Page(c *gin.Context) (limit, offset int) {
 	if page < 1 {
 		page = 1
 	}
-	return limit, (page - 1) * limit
+	return PageRequest{Page: page, Limit: limit, Offset: (page - 1) * limit}
+}
+
+// Page is retained for handlers that have not yet migrated to metadata.
+func Page(c *gin.Context) (limit, offset int) {
+	page := Pagination(c)
+	return page.Limit, page.Offset
 }
 
 func integer(raw string, fallback int) int {

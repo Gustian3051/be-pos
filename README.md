@@ -1,15 +1,15 @@
 # WarungKasir Backend
 
-Backend POS offline-first untuk toko sembako, kafe/restoran, apotek, dan toko bangunan. Versi 2.0 menambahkan profil usaha, atribut produk adaptif, relasi akun–karyawan, penggajian, penghapusan aman khusus pemilik, resep menu, konsumsi bahan, serta HPP otomatis.
+Backend POS offline-first untuk toko sembako, kafe/restoran, apotek, dan toko bangunan. Versi 2.0 menambahkan profil usaha, atribut produk adaptif, relasi akun–karyawan, penggajian, penghapusan aman khusus pemilik, resep menu, konsumsi bahan, serta harga pokok otomatis.
 
-Backend modular yang mengacu pada SRS WarungKasir v2.0. API dibangun menggunakan Go, Gin, PostgreSQL, pgx, JWT, dan transaksi database serializable untuk operasi stok, resep, HPP, serta penjualan.
+Backend modular yang mengacu pada SRS WarungKasir v2.0. API dibangun menggunakan Go, Gin, PostgreSQL, pgx, JWT, dan transaksi database serializable untuk operasi stok, resep, perhitungan harga pokok, serta penjualan.
 
 ## Kemampuan
 
 - JWT access token, refresh token rotation, RBAC, login rate limiting, dan offline grant.
 - Produk, kategori, barcode, satuan dasar, multi-satuan, harga eceran/grosir, dan histori versi.
 - Hapus permanen produk baru khusus pemilik, dengan proteksi jika sudah memiliki riwayat transaksi atau stok.
-- Manajemen karyawan dan penggajian bulanan yang mencatat gaji pokok, bonus, potongan, nilai bersih, dan riwayat pembayaran.
+- Manajemen karyawan dengan kode otomatis per toko serta penggajian bulanan, harian, dan per jam yang mencatat gaji pokok, bonus, potongan, nilai bersih, dan riwayat pembayaran.
 - Mutasi stok append-only, saldo, stok minimum, batch opsional, kartu stok, penyesuaian, serta stok opname.
 - Transaksi kasir atomik, pembayaran campuran, UUID idempoten, retur tanpa menghapus transaksi asal.
 - Pelanggan, piutang, pembayaran sebagian/penuh, jatuh tempo, blokir, dan pesan pengingat manual.
@@ -18,6 +18,23 @@ Backend modular yang mengacu pada SRS WarungKasir v2.0. API dibangun menggunakan
 - Dashboard laporan, ekspor CSV inventori, produk cepat/lambat, piutang, dan utang pemasok.
 - Sinkronisasi offline-first dengan device sequence, payload hash, retry idempoten, pull cursor, dan monitoring perangkat.
 - Audit log, request ID, CORS allow-list, security headers, body limit, graceful shutdown, Docker, dan CI.
+
+## Alur akun dan kode karyawan
+
+1. Pemilik membuat akun non-pemilik melalui menu **Administrasi**. Backend selalu menggunakan `store_id` dari sesi pemilik, sehingga akun baru otomatis berada pada toko yang sama dan pengguna tidak memasukkan ID toko.
+2. Pemilik membuka **Karyawan & Gaji**, memilih akun yang masih aktif dan belum terhubung, lalu mengisi jabatan, tanggal mulai bekerja, dan sistem gaji.
+3. Backend membuat kode berurutan per toko (`KK0001`, `KK0002`, dan seterusnya). Kode tidak diterima dari payload klien dan tidak berubah saat data karyawan diedit.
+4. Satu akun hanya dapat terhubung ke satu karyawan. Akun berperan `owner` tidak dapat digunakan sebagai akun karyawan.
+
+## Struktur produk dan bahan
+
+- `stock`: produk siap jual tanpa bahan, misalnya air mineral. Penjualan mengurangi stok produk tersebut.
+- `menu`: produk racikan yang wajib memiliki satu atau banyak bahan, misalnya Red Velvet. Penjualan mengurangi stok setiap bahan sesuai resep.
+- `ingredient`: bahan baku yang dapat dipakai oleh banyak produk racikan, misalnya susu, bubuk Red Velvet, gula, dan es.
+- `service`: jasa tanpa stok dan tanpa bahan.
+- `medicine` dan `material`: produk stok khusus apotek dan toko bangunan.
+
+Pembuatan produk, satuan/harga awal, dan seluruh bahan resep diproses dalam satu transaksi. Jika salah satu bahan tidak valid, tidak ada produk setengah jadi yang tersimpan.
 
 ## Menjalankan
 
@@ -29,7 +46,7 @@ go run ./cmd/migrate
 go run ./cmd/api
 ```
 
-Jika PostgreSQL lokal tidak memakai TLS, pastikan `DATABASE_URL` diakhiri dengan `?sslmode=disable` seperti pada `.env.example`. Setelah memperbarui proyek lama, jalankan migrasi kembali agar migrasi `003` sampai `006` diterapkan. Migrasi `006` menambahkan jenis usaha, tipe/atribut produk, resep, dan HPP menu otomatis.
+Jika PostgreSQL lokal tidak memakai TLS, pastikan `DATABASE_URL` diakhiri dengan `?sslmode=disable` seperti pada `.env.example`. Setelah memperbarui proyek lama, jalankan migrasi kembali. Migrasi `002_production_indexes.sql` menambahkan indeks pencarian dan indeks transaksi untuk menjaga kinerja saat jumlah produk dan riwayat transaksi bertambah.
 
 Health check:
 
@@ -52,19 +69,17 @@ go install github.com/swaggo/swag/cmd/swag@v1.16.4
 make swagger
 ```
 
-## Bootstrap pemilik
+## Registrasi toko dan pemilik
 
-Seeder membuat satu toko contoh dan role, tetapi sengaja tidak membuat password default. Buat akun pemilik pertama melalui endpoint berikut satu kali:
+Database tidak lagi membuat toko atau data contoh. Setiap registrasi membuat satu toko baru, role bawaan, satuan dasar, dan akun pemilik secara atomik:
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/auth/bootstrap \
+curl -X POST http://localhost:8080/api/v1/auth/register \
   -H 'Content-Type: application/json' \
-  -d '{"username":"owner","full_name":"Pemilik Toko","password":"GantiPasswordKuat123!"}'
+  -d '{"store_name":"Toko Sumber Rezeki","username":"owner","full_name":"Pemilik Toko","password":"GantiPasswordKuat123!"}'
 ```
 
-Setelah pengguna pertama dibuat, endpoint bootstrap otomatis menolak permintaan berikutnya.
-
-Login cukup menggunakan `username` dan `password`. Informasi perangkat bersifat opsional; aplikasi web mengisinya otomatis dan backend menyediakan nilai aman sebagai cadangan. Pengguna tidak perlu memasukkan ID toko.
+`store_name` wajib diisi. Produk, kategori, pemasok, pelanggan, transaksi, dan data usaha lain tidak dibuat sebagai data contoh. Login tetap cukup menggunakan `username` dan `password`; pengguna tidak perlu memasukkan ID toko.
 
 ## Konvensi data
 

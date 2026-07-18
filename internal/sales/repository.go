@@ -20,6 +20,7 @@ type pricedItem struct {
 	productID, productName, unitName string
 	factor, price, base, line, cost  int64
 	trackBatch                       bool
+	allowsFraction                   bool
 	productKind                      string
 }
 
@@ -55,9 +56,15 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 	for _, item := range in.Items {
 		var p pricedItem
 		p.input = item
-		err = tx.QueryRow(ctx, `SELECT p.id,p.name,u.name,pu.conversion_factor_milli,COALESCE((SELECT pr.price FROM price_rules pr WHERE pr.product_unit_id=pu.id AND pr.minimum_quantity_milli<=$3 AND pr.effective_from<=now() AND (pr.effective_until IS NULL OR pr.effective_until>now()) ORDER BY pr.minimum_quantity_milli DESC,pr.effective_from DESC LIMIT 1),pu.sale_price),COALESCE(pc.average_cost_per_base_milli,0),p.track_batch,p.product_kind FROM product_units pu JOIN products p ON p.id=pu.product_id JOIN units u ON u.id=pu.unit_id LEFT JOIN product_costs pc ON pc.product_id=p.id WHERE pu.id=$1 AND p.store_id=$2 AND p.status='active'`, item.ProductUnitID, storeID, item.QuantityMilli).Scan(&p.productID, &p.productName, &p.unitName, &p.factor, &p.price, &p.cost, &p.trackBatch, &p.productKind)
+		err = tx.QueryRow(ctx, `SELECT p.id,p.name,u.name,pu.conversion_factor_milli,COALESCE((SELECT pr.price FROM price_rules pr WHERE pr.product_unit_id=pu.id AND pr.minimum_quantity_milli<=$3 AND pr.effective_from<=now() AND (pr.effective_until IS NULL OR pr.effective_until>now()) ORDER BY pr.minimum_quantity_milli DESC,pr.effective_from DESC LIMIT 1),NULLIF(CASE COALESCE(NULLIF($4,''),'general') WHEN 'reseller' THEN pu.sale_price_reseller WHEN 'agent' THEN pu.sale_price_agent ELSE pu.sale_price_general END,0),NULLIF(pu.sale_price_general,0),pu.sale_price),COALESCE(NULLIF(pc.average_cost_per_base_milli,0),pc.last_cost_per_base_milli,0),p.track_batch,u.allows_fraction,p.product_kind FROM product_units pu JOIN products p ON p.id=pu.product_id JOIN units u ON u.id=pu.unit_id LEFT JOIN product_costs pc ON pc.product_id=p.id WHERE pu.id=$1 AND p.store_id=$2 AND p.status='active'`, item.ProductUnitID, storeID, item.QuantityMilli, item.PriceTier).Scan(&p.productID, &p.productName, &p.unitName, &p.factor, &p.price, &p.cost, &p.trackBatch, &p.allowsFraction, &p.productKind)
 		if err != nil {
 			return Detail{}, false, err
+		}
+		if !p.allowsFraction && item.QuantityMilli%1000 != 0 {
+			return Detail{}, false, ErrInvalidSale
+		}
+		if item.PriceTier != "" && item.PriceTier != "general" && !in.Approved {
+			return Detail{}, false, ErrApprovalRequired
 		}
 		if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, p.productID); err != nil {
 			return Detail{}, false, err
@@ -80,7 +87,7 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 			}
 		} else if p.productKind != "service" {
 			var balance int64
-			if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, p.productID).Scan(&balance); err != nil {
+			if err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT balance_after_milli FROM stock_movements WHERE product_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1),0)::bigint`, p.productID).Scan(&balance); err != nil {
 				return Detail{}, false, err
 			}
 			if balance-p.base < 0 && !allowNegative {
@@ -100,6 +107,27 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 	if SumPayments(in.Payments) != total {
 		return Detail{}, false, ErrPaymentMismatch
 	}
+	for i := range in.Payments {
+		payment := &in.Payments[i]
+		if payment.TenderedAmount == 0 {
+			payment.TenderedAmount = payment.Amount
+		}
+		if payment.Method == "cash" {
+			if in.ShiftID == nil || *in.ShiftID == "" {
+				return Detail{}, false, ErrShiftRequired
+			}
+			if err = requireOpenShiftTx(ctx, tx, storeID, deviceID, *in.ShiftID); err != nil {
+				return Detail{}, false, err
+			}
+			if payment.TenderedAmount < payment.Amount {
+				return Detail{}, false, ErrPaymentMismatch
+			}
+			payment.ChangeAmount = payment.TenderedAmount - payment.Amount
+		} else {
+			payment.TenderedAmount = payment.Amount
+			payment.ChangeAmount = 0
+		}
+	}
 	if !in.Approved && subtotal > 0 && (itemDiscount+in.TransactionDiscount)*10000/subtotal > int64(discountThreshold) {
 		return Detail{}, false, ErrApprovalRequired
 	}
@@ -107,9 +135,6 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 	for _, p := range in.Payments {
 		if p.Method == "debt" {
 			debtAmount += p.Amount
-		}
-		if p.Method == "cash" && in.ShiftID == nil {
-			return Detail{}, false, ErrInvalidSale
 		}
 	}
 	if debtAmount > 0 {
@@ -150,7 +175,7 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 			continue
 		}
 		var current int64
-		if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, p.productID).Scan(&current); err != nil {
+		if err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT balance_after_milli FROM stock_movements WHERE product_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1),0)::bigint`, p.productID).Scan(&current); err != nil {
 			return Detail{}, false, err
 		}
 		if current-p.base < 0 && !allowNegative {
@@ -204,7 +229,7 @@ func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID strin
 		}
 	}
 	for _, p := range in.Payments {
-		if _, err = tx.Exec(ctx, `INSERT INTO payments(store_id,sale_id,shift_id,method,amount,reference,direction,received_by,paid_at) VALUES($1,$2,$3,$4,$5,$6,'in',$7,$8)`, storeID, in.ID, in.ShiftID, p.Method, p.Amount, p.Reference, userID, in.BusinessAt); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO payments(store_id,sale_id,shift_id,method,amount,reference,direction,received_by,paid_at,tendered_amount,change_amount) VALUES($1,$2,$3,$4,$5,$6,'in',$7,$8,$9,$10)`, storeID, in.ID, in.ShiftID, p.Method, p.Amount, p.Reference, userID, in.BusinessAt, p.TenderedAmount, p.ChangeAmount); err != nil {
 			return Detail{}, false, err
 		}
 	}
@@ -229,27 +254,37 @@ func validateRecipeStock(ctx context.Context, tx pgx.Tx, menuProductID string, s
 	if err != nil {
 		return false, err
 	}
-	defer rows.Close()
-	count := 0
+	type requirement struct {
+		ingredientID string
+		required     int64
+	}
+	requirements := []requirement{}
 	for rows.Next() {
-		var ingredientID string
-		var required int64
-		if err = rows.Scan(&ingredientID, &required); err != nil {
+		var v requirement
+		if err = rows.Scan(&v.ingredientID, &v.required); err != nil {
+			rows.Close()
 			return false, err
 		}
-		count++
-		if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, ingredientID); err != nil {
+		requirements = append(requirements, v)
+	}
+	if err = rows.Err(); err != nil {
+		rows.Close()
+		return false, err
+	}
+	rows.Close()
+	for _, v := range requirements {
+		if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, v.ingredientID); err != nil {
 			return false, err
 		}
 		var balance int64
-		if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, ingredientID).Scan(&balance); err != nil {
+		if err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT balance_after_milli FROM stock_movements WHERE product_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1),0)::bigint`, v.ingredientID).Scan(&balance); err != nil {
 			return false, err
 		}
-		if balance-required < 0 && !allowNegative {
+		if balance-v.required < 0 && !allowNegative {
 			return false, ErrInsufficientStock
 		}
 	}
-	return count > 0, rows.Err()
+	return len(requirements) > 0, nil
 }
 
 func consumeRecipeStock(ctx context.Context, tx pgx.Tx, storeID, userID, deviceID, saleID, menuProductID string, soldBaseMilli int64, allowNegative bool, businessAt time.Time) (bool, error) {
@@ -285,7 +320,7 @@ func consumeRecipeStock(ctx context.Context, tx pgx.Tx, storeID, userID, deviceI
 func consumeRecipeIngredient(ctx context.Context, tx pgx.Tx, storeID, userID, deviceID, saleID, productID string, quantity int64, allowNegative bool, businessAt time.Time) error {
 	var current int64
 	var trackBatch bool
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(sum(sm.quantity_milli),0)::bigint,p.track_batch FROM products p LEFT JOIN stock_movements sm ON sm.product_id=p.id WHERE p.id=$1 AND p.store_id=$2 GROUP BY p.id`, productID, storeID).Scan(&current, &trackBatch); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT sm.balance_after_milli FROM stock_movements sm WHERE sm.product_id=p.id ORDER BY sm.created_at DESC,sm.id DESC LIMIT 1),0)::bigint,p.track_batch FROM products p WHERE p.id=$1 AND p.store_id=$2`, productID, storeID).Scan(&current, &trackBatch); err != nil {
 		return err
 	}
 	if current-quantity < 0 && !allowNegative {
@@ -372,13 +407,13 @@ func scanDetail(ctx context.Context, q querier, storeID, id string) (Detail, err
 		d.Items = append(d.Items, v)
 	}
 	rows.Close()
-	rows, err = q.Query(ctx, `SELECT id,method,amount,reference,direction,paid_at FROM payments WHERE sale_id=$1 ORDER BY created_at`, id)
+	rows, err = q.Query(ctx, `SELECT id,method,amount,reference,direction,tendered_amount,change_amount,paid_at FROM payments WHERE sale_id=$1 ORDER BY created_at`, id)
 	if err != nil {
 		return Detail{}, err
 	}
 	for rows.Next() {
 		var v Payment
-		if err = rows.Scan(&v.ID, &v.Method, &v.Amount, &v.Reference, &v.Direction, &v.PaidAt); err != nil {
+		if err = rows.Scan(&v.ID, &v.Method, &v.Amount, &v.Reference, &v.Direction, &v.TenderedAmount, &v.ChangeAmount, &v.PaidAt); err != nil {
 			rows.Close()
 			return Detail{}, err
 		}
@@ -405,6 +440,25 @@ func (r *Repository) List(ctx context.Context, storeID, query string, from, to t
 	return out, rows.Err()
 }
 
+func requireOpenShiftTx(ctx context.Context, tx pgx.Tx, storeID, deviceID, shiftID string) error {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cash_shifts WHERE id=$1 AND store_id=$2 AND device_id=NULLIF($3,'')::uuid AND status='open')`, shiftID, storeID, deviceID).Scan(&ok)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrShiftRequired
+	}
+	return nil
+}
+
+func proportionalSaleAmount(total, weight, sum int64) (int64, error) {
+	if total < 0 || weight < 0 || sum <= 0 || weight > sum {
+		return 0, ErrInvalidSale
+	}
+	return total * weight / sum, nil
+}
+
 func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, saleID string, in ReturnInput) (string, int64, error) {
 	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
 	if err != nil {
@@ -412,7 +466,8 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, sale
 	}
 	defer tx.Rollback(ctx)
 	var status string
-	if err = tx.QueryRow(ctx, `SELECT status FROM sales WHERE id=$1 AND store_id=$2 FOR UPDATE`, saleID, storeID).Scan(&status); err != nil {
+	var saleTotal, saleNetLineTotal int64
+	if err = tx.QueryRow(ctx, `SELECT status,total,subtotal-item_discount FROM sales WHERE id=$1 AND store_id=$2 FOR UPDATE`, saleID, storeID).Scan(&status, &saleTotal, &saleNetLineTotal); err != nil {
 		return "", 0, err
 	}
 	if status != "completed" && status != "returned" {
@@ -439,7 +494,11 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, sale
 			return "", 0, ErrInvalidSale
 		}
 		baseReturn := item.QuantityMilli * baseQty / soldQty
-		amount := item.QuantityMilli * lineTotal / soldQty
+		itemNetAmount, allocationErr := proportionalSaleAmount(saleTotal, lineTotal, saleNetLineTotal)
+		if allocationErr != nil {
+			return "", 0, allocationErr
+		}
+		amount := item.QuantityMilli * itemNetAmount / soldQty
 		total += amount
 		if _, err = tx.Exec(ctx, `INSERT INTO return_items(return_id,source_item_id,product_id,quantity_milli,base_quantity_milli,amount) VALUES($1,$2,$3,$4,$5,$6)`, returnID, item.SaleItemID, productID, item.QuantityMilli, baseReturn, amount); err != nil {
 			return "", 0, err
@@ -452,7 +511,7 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, sale
 			return "", 0, err
 		}
 		var balance int64
-		if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, productID).Scan(&balance); err != nil {
+		if err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT balance_after_milli FROM stock_movements WHERE product_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1),0)::bigint`, productID).Scan(&balance); err != nil {
 			return "", 0, err
 		}
 		var batchID any
@@ -466,6 +525,13 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, sale
 		if _, err = tx.Exec(ctx, `INSERT INTO stock_movements(id,store_id,product_id,batch_id,device_id,movement_type,quantity_milli,balance_after_milli,reference_type,reference_id,reason,occurred_at,created_by) VALUES($1,$2,$3,$4,NULLIF($5,'')::uuid,'sale_return',$6,$7,'sale_return',$8,$9,now(),$10)`, uuid.NewString(), storeID, productID, batchID, deviceID, baseReturn, balance+baseReturn, returnID, in.Reason, userID); err != nil {
 			return "", 0, err
 		}
+	}
+	var alreadyReturned int64
+	if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(total),0)::bigint FROM return_transactions WHERE return_type='sale' AND source_id=$1 AND id<>$2`, saleID, returnID).Scan(&alreadyReturned); err != nil {
+		return "", 0, err
+	}
+	if alreadyReturned+total > saleTotal {
+		return "", 0, ErrInvalidSale
 	}
 	if _, err = tx.Exec(ctx, `UPDATE return_transactions SET total=$2 WHERE id=$1`, returnID, total); err != nil {
 		return "", 0, err
@@ -489,15 +555,14 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, sale
 		}
 	} else {
 		if in.RefundMethod == "cash" {
-			if in.ShiftID == nil {
-				return "", 0, ErrInvalidSale
+			if in.ShiftID == nil || *in.ShiftID == "" {
+				return "", 0, ErrShiftRequired
 			}
-			var shiftOpen bool
-			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cash_shifts WHERE id=$1 AND store_id=$2 AND status='open')`, *in.ShiftID, storeID).Scan(&shiftOpen); err != nil || !shiftOpen {
-				return "", 0, ErrInvalidSale
+			if err = requireOpenShiftTx(ctx, tx, storeID, deviceID, *in.ShiftID); err != nil {
+				return "", 0, err
 			}
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO payments(store_id,sale_id,shift_id,method,amount,reference,direction,received_by) VALUES($1,$2,$3,$4,$5,$6,'out',$7)`, storeID, saleID, in.ShiftID, in.RefundMethod, total, "return:"+returnID, userID); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO payments(store_id,sale_id,shift_id,method,amount,reference,direction,received_by,tendered_amount,change_amount) VALUES($1,$2,$3,$4,$5,$6,'out',$7,$5,0)`, storeID, saleID, in.ShiftID, in.RefundMethod, total, "return:"+returnID, userID); err != nil {
 			return "", 0, err
 		}
 	}
@@ -559,7 +624,7 @@ func (r *Repository) Void(ctx context.Context, storeID, userID, deviceID, saleID
 			return "", 0, err
 		}
 		var balance int64
-		if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(quantity_milli),0)::bigint FROM stock_movements WHERE product_id=$1`, item.productID).Scan(&balance); err != nil {
+		if err = tx.QueryRow(ctx, `SELECT COALESCE((SELECT balance_after_milli FROM stock_movements WHERE product_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1),0)::bigint`, item.productID).Scan(&balance); err != nil {
 			return "", 0, err
 		}
 		var batchID any
@@ -593,18 +658,7 @@ func (r *Repository) Void(ctx context.Context, storeID, userID, deviceID, saleID
 			}
 			continue
 		}
-		if method == "cash" {
-			if shiftID == nil {
-				payments.Close()
-				return "", 0, ErrConflict
-			}
-			var shiftOpen bool
-			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cash_shifts WHERE id=$1 AND store_id=$2 AND status='open')`, *shiftID, storeID).Scan(&shiftOpen); err != nil || !shiftOpen {
-				payments.Close()
-				return "", 0, ErrConflict
-			}
-		}
-		if _, err = tx.Exec(ctx, `INSERT INTO payments(store_id,sale_id,shift_id,method,amount,reference,direction,received_by) VALUES($1,$2,$3,$4,$5,$6,'out',$7)`, storeID, saleID, shiftID, method, amount, "void:"+reference, userID); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO payments(store_id,sale_id,shift_id,method,amount,reference,direction,received_by,tendered_amount,change_amount) VALUES($1,$2,$3,$4,$5,$6,'out',$7,$5,0)`, storeID, saleID, shiftID, method, amount, "void:"+reference, userID); err != nil {
 			payments.Close()
 			return "", 0, err
 		}

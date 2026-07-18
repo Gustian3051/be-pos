@@ -40,16 +40,20 @@ type Product struct {
 	UpdatedAt         time.Time       `json:"updated_at"`
 }
 type ProductUnit struct {
-	ID                    string `json:"id"`
-	ProductID             string `json:"product_id"`
-	UnitID                string `json:"unit_id"`
-	UnitCode              string `json:"unit_code"`
-	UnitName              string `json:"unit_name"`
-	ConversionFactorMilli int64  `json:"conversion_factor_milli"`
-	SalePrice             int64  `json:"sale_price"`
-	PurchasePrice         int64  `json:"purchase_price"`
-	IsDefaultSale         bool   `json:"is_default_sale"`
-	Version               int64  `json:"version"`
+	ID                    string  `json:"id"`
+	ProductID             string  `json:"product_id"`
+	UnitID                string  `json:"unit_id"`
+	UnitCode              string  `json:"unit_code"`
+	UnitName              string  `json:"unit_name"`
+	Barcode               *string `json:"barcode"`
+	ConversionFactorMilli int64   `json:"conversion_factor_milli"`
+	SalePrice             int64   `json:"sale_price"`
+	SalePriceGeneral      int64   `json:"sale_price_general"`
+	SalePriceReseller     int64   `json:"sale_price_reseller"`
+	SalePriceAgent        int64   `json:"sale_price_agent"`
+	PurchasePrice         int64   `json:"purchase_price"`
+	IsDefaultSale         bool    `json:"is_default_sale"`
+	Version               int64   `json:"version"`
 }
 type PriceRule struct {
 	ID                   string     `json:"id"`
@@ -72,6 +76,13 @@ type ProductInput struct {
 	Metadata          map[string]any `json:"metadata"`
 	MinimumStockMilli int64          `json:"minimum_stock_milli"`
 	TrackBatch        bool           `json:"track_batch"`
+}
+
+type CreateProductInput struct {
+	ProductInput
+	InitialUnit *ProductUnitInput  `json:"initial_unit"`
+	Units       []ProductUnitInput `json:"units"`
+	Recipe      *RecipeInput       `json:"recipe"`
 }
 
 type RecipeItemInput struct {
@@ -101,11 +112,15 @@ type Recipe struct {
 	Items              []RecipeItem `json:"items"`
 }
 type ProductUnitInput struct {
-	UnitID                string `json:"unit_id" binding:"required,uuid"`
-	ConversionFactorMilli int64  `json:"conversion_factor_milli" binding:"required,gt=0"`
-	SalePrice             int64  `json:"sale_price" binding:"gte=0"`
-	PurchasePrice         int64  `json:"purchase_price" binding:"gte=0"`
-	IsDefaultSale         bool   `json:"is_default_sale"`
+	UnitID                string  `json:"unit_id" binding:"required,uuid"`
+	Barcode               *string `json:"barcode"`
+	ConversionFactorMilli int64   `json:"conversion_factor_milli" binding:"required,gt=0"`
+	SalePrice             int64   `json:"sale_price" binding:"gte=0"`
+	SalePriceGeneral      int64   `json:"sale_price_general" binding:"gte=0"`
+	SalePriceReseller     int64   `json:"sale_price_reseller" binding:"gte=0"`
+	SalePriceAgent        int64   `json:"sale_price_agent" binding:"gte=0"`
+	PurchasePrice         int64   `json:"purchase_price" binding:"gte=0"`
+	IsDefaultSale         bool    `json:"is_default_sale"`
 }
 type PriceRuleInput struct {
 	MinimumQuantityMilli int64      `json:"minimum_quantity_milli" binding:"required,gt=0"`

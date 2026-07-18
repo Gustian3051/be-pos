@@ -1,34 +1,30 @@
 # Laporan Verifikasi Backend
 
-Tanggal verifikasi: 14 Juli 2026.
+Tanggal verifikasi: 18 Juli 2026.
 
 ## Pemeriksaan yang berhasil
 
-- Seluruh file `.go` berhasil diparsing dan diformat oleh formatter Go berbasis WebAssembly.
-- Tidak ditemukan import internal yang mengarah ke package yang tidak ada pada source lengkap.
-- Migration `001_initial_schema.sql` dan `002_seed_development.sql` berhasil dieksekusi berurutan pada PostgreSQL WebAssembly dan membentuk 31 tabel.
-- Dokumen OpenAPI 3.1 dan Swagger 2.0 berhasil diparsing dan mendokumentasikan 55 path serta 66 operasi API.
-- Seluruh 66 operasi pada router cocok satu per satu dengan kontrak API dan anotasi Swaggo.
-- Swagger UI terpasang pada `/swagger/index.html`; artefak `docs.go`, JSON, dan YAML tersedia untuk penggunaan tanpa generator saat runtime.
-- Satu ZIP lengkap lulus pemeriksaan integritas arsip.
-- Source tidak berisi TODO/FIXME, password pemilik default, atau token produksi.
-- GitHub Actions tersedia untuk meregenerasi Swaggo lalu menjalankan `gofmt`, `go vet`, race test, coverage, dan build dengan Go 1.25.x.
+- Seluruh 71 file `.go` berhasil diparsing tanpa kesalahan sintaks.
+- Seluruh file `.go` sudah sesuai format `gofmt`.
+- Kontrak OpenAPI 3.1 berhasil diparsing dan memuat 63 path serta 81 operasi API.
+- Artefak Swagger 2.0 (`docs/swagger.yaml`, `docs/swagger.json`, dan anotasi Go) berhasil dibuat ulang dari `docs/openapi.yaml`.
+- Alur akun–karyawan diperiksa agar akun dibuat terlebih dahulu pada toko aktif, akun pemilik tidak dapat dipakai sebagai akun karyawan, dan satu akun hanya dapat terhubung ke satu karyawan.
+- Kode karyawan dibuat oleh backend melalui pencacah per toko dengan pola `KK0001`, `KK0002`, dan seterusnya. Kode tidak dikirim dari frontend dan tidak dapat diubah pada proses pembaruan.
+- Migrasi kompatibilitas menyiapkan pencacah dari kode lama, melepaskan relasi lama yang memakai akun pemilik, menyelaraskan nama karyawan dengan nama akun, dan memasang validasi relasi pada database.
 
 ## Batas verifikasi lokal
 
-Container penyusunan tidak menyediakan compiler Go maupun Docker daemon. Karena itu, build binary, race test, dan integration test terhadap PostgreSQL native harus dijalankan oleh GitHub Actions atau komputer pengembang setelah ekstraksi. Hasil tidak boleh dinyatakan production-ready sebelum workflow CI berstatus hijau dan UAT AT-01 sampai AT-12 selesai.
+Lingkungan verifikasi hanya menyediakan Go 1.23.2, sedangkan proyek menetapkan Go 1.25.9. Karena itu, `go test`, `go vet`, dan build binary penuh belum dapat dijalankan di lingkungan ini. Pemeriksaan tersebut harus dijalankan pada komputer pengembang atau CI yang menggunakan Go 1.25.9 dan memiliki akses ke dependensi modul.
 
 ## Perintah verifikasi lanjutan
 
 ```bash
-go mod tidy
-go install github.com/swaggo/swag/cmd/swag@v1.16.4
-make swagger
+go version
+go mod download
 gofmt -w .
 go vet ./...
 go test ./... -race -coverprofile=coverage.out
 go build ./cmd/api ./cmd/migrate
-docker compose up --build
 ```
 
-Jalankan pengujian API menggunakan `docs/openapi.yaml`, kemudian catat hasil UAT terhadap `docs/SRS_TRACEABILITY.md`.
+Sebelum penerapan ke toko, lakukan backup database, jalankan `go run ./cmd/migrate`, lalu uji alur: buat akun non-pemilik di Administrasi, tambahkan data Karyawan & Gaji, dan pastikan kode otomatis bertambah tanpa duplikasi.

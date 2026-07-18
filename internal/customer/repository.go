@@ -11,6 +11,8 @@ import (
 )
 
 var ErrExcessPayment = errors.New("payment exceeds balance")
+var ErrCustomerInUse = errors.New("customer has transaction history")
+var ErrShiftRequired = errors.New("cash payment requires active shift")
 
 type Repository struct{ db *pgxpool.Pool }
 
@@ -44,6 +46,28 @@ func (r *Repository) Update(ctx context.Context, storeID, id string, in Input) (
 	e := r.db.QueryRow(ctx, `UPDATE customers SET code=$3,name=$4,phone=$5,address=$6,credit_limit=$7,blocked=$8,status=$9 WHERE id=$1 AND store_id=$2 AND version=$10 RETURNING id,code,name,phone,address,credit_limit,blocked,status,version,created_at,updated_at`, id, storeID, in.Code, in.Name, in.Phone, in.Address, in.CreditLimit, in.Blocked, in.Status, in.Version).Scan(&v.ID, &v.Code, &v.Name, &v.Phone, &v.Address, &v.CreditLimit, &v.Blocked, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
 	return v, e
 }
+func (r *Repository) Delete(ctx context.Context, storeID, id string) error {
+	tx, e := r.db.BeginTx(ctx, pgx.TxOptions{})
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback(ctx)
+	var lockedID string
+	if e = tx.QueryRow(ctx, `SELECT id FROM customers WHERE id=$1 AND store_id=$2 FOR UPDATE`, id, storeID).Scan(&lockedID); e != nil {
+		return e
+	}
+	var used bool
+	if e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sales WHERE customer_id=$1 UNION ALL SELECT 1 FROM receivables WHERE customer_id=$1)`, id).Scan(&used); e != nil {
+		return e
+	}
+	if used {
+		return ErrCustomerInUse
+	}
+	if _, e = tx.Exec(ctx, `DELETE FROM customers WHERE id=$1 AND store_id=$2`, id, storeID); e != nil {
+		return e
+	}
+	return tx.Commit(ctx)
+}
 func (r *Repository) ListReceivables(ctx context.Context, storeID, status string, overdue bool, limit, offset int) ([]Receivable, error) {
 	rows, e := r.db.Query(ctx, `SELECT r.id,r.customer_id,c.name,r.sale_id,s.number,r.original_amount,r.paid_amount,r.balance,r.due_date,r.status,r.created_at,r.updated_at FROM receivables r JOIN customers c ON c.id=r.customer_id JOIN sales s ON s.id=r.sale_id WHERE r.store_id=$1 AND ($2='' OR r.status=$2) AND (NOT $3 OR r.status='open' AND r.due_date<CURRENT_DATE) ORDER BY r.due_date NULLS LAST,r.created_at LIMIT $4 OFFSET $5`, storeID, status, overdue, limit, offset)
 	if e != nil {
@@ -74,8 +98,17 @@ func (r *Repository) Pay(ctx context.Context, storeID, userID, receivableID stri
 	if in.Amount > v.Balance {
 		return Receivable{}, ErrExcessPayment
 	}
-	if in.Method == "cash" && in.ShiftID == nil {
-		return Receivable{}, errors.New("cash payment requires shift")
+	if in.Method == "cash" {
+		if in.ShiftID == nil || strings.TrimSpace(*in.ShiftID) == "" {
+			return Receivable{}, ErrShiftRequired
+		}
+		var openShift bool
+		if e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cash_shifts WHERE id=$1 AND store_id=$2 AND status='open')`, *in.ShiftID, storeID).Scan(&openShift); e != nil {
+			return Receivable{}, e
+		}
+		if !openShift {
+			return Receivable{}, ErrShiftRequired
+		}
 	}
 	newBalance := v.Balance - in.Amount
 	status := "open"
@@ -86,7 +119,7 @@ func (r *Repository) Pay(ctx context.Context, storeID, userID, receivableID stri
 	if e != nil {
 		return Receivable{}, e
 	}
-	if _, e = tx.Exec(ctx, `INSERT INTO payments(store_id,receivable_id,shift_id,method,amount,reference,direction,received_by,paid_at) VALUES($1,$2,$3,$4,$5,$6,'in',$7,now())`, storeID, receivableID, in.ShiftID, in.Method, in.Amount, in.Reference, userID); e != nil {
+	if _, e = tx.Exec(ctx, `INSERT INTO payments(store_id,receivable_id,shift_id,method,amount,reference,direction,received_by,paid_at,tendered_amount,change_amount) VALUES($1,$2,$3,$4,$5,$6,'in',$7,now(),$5,0)`, storeID, receivableID, in.ShiftID, in.Method, in.Amount, in.Reference, userID); e != nil {
 		return Receivable{}, e
 	}
 	if e = tx.Commit(ctx); e != nil {

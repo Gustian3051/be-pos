@@ -3,9 +3,11 @@ package auth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -91,28 +93,52 @@ func (r *Repository) RecordLoginFailure(ctx context.Context, userID string) {
 	_, _ = r.db.Exec(ctx, `UPDATE users SET failed_login_count=failed_login_count+1,locked_until=CASE WHEN failed_login_count+1>=5 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1`, userID)
 }
 
-func (r *Repository) BootstrapOwner(ctx context.Context, username, fullName, passwordHash string) (User, error) {
+func (r *Repository) RegisterStoreOwner(ctx context.Context, storeName, username, fullName, passwordHash string) (User, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return User{}, err
 	}
 	defer tx.Rollback(ctx)
+
 	var storeID string
-	if err = tx.QueryRow(ctx, `SELECT s.id FROM stores s
-		WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.store_id=s.id)
-		ORDER BY s.created_at LIMIT 1 FOR UPDATE`).Scan(&storeID); err != nil {
+	if err = tx.QueryRow(ctx, `INSERT INTO stores(name) VALUES($1) RETURNING id`, storeName).Scan(&storeID); err != nil {
 		return User{}, err
 	}
+
+	if _, err = tx.Exec(ctx, `INSERT INTO roles(store_id,code,name,permissions) VALUES
+		($1,'owner','Pemilik','["*"]'::jsonb),
+		($1,'cashier','Kasir','["sale.read","sale.create","customer.read","debt.read","debt.pay","shift.manage"]'::jsonb),
+		($1,'stock_admin','Admin Stok','["product.manage","inventory.manage","purchase.manage","supplier.manage","report.operational"]'::jsonb),
+		($1,'supervisor','Supervisor','["sale.*","customer.read","debt.*","shift.*","cash.manage","report.operational","report.financial","approval.*"]'::jsonb)`, storeID); err != nil {
+		return User{}, err
+	}
+
+	if _, err = tx.Exec(ctx, `INSERT INTO units(store_id,code,name,allows_fraction) VALUES
+		($1,'PCS','Pcs',false),
+		($1,'PACK','Pak',false),
+		($1,'BOX','Dus',false),
+		($1,'KG','Kilogram',true),
+		($1,'L','Liter',true)`, storeID); err != nil {
+		return User{}, err
+	}
+
 	var roleID string
 	if err = tx.QueryRow(ctx, `SELECT id FROM roles WHERE store_id=$1 AND code='owner'`, storeID).Scan(&roleID); err != nil {
 		return User{}, err
 	}
-	var id string
-	if err = tx.QueryRow(ctx, `INSERT INTO users(store_id,role_id,username,full_name,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id`, storeID, roleID, username, fullName, passwordHash).Scan(&id); err != nil {
+
+	var userID string
+	if err = tx.QueryRow(ctx, `INSERT INTO users(store_id,role_id,username,full_name,password_hash)
+		VALUES($1,$2,$3,$4,$5) RETURNING id`, storeID, roleID, username, fullName, passwordHash).Scan(&userID); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return User{}, ErrUsernameTaken
+		}
 		return User{}, err
 	}
+
 	if err = tx.Commit(ctx); err != nil {
 		return User{}, err
 	}
-	return r.FindUserByID(ctx, id)
+	return r.FindUserByID(ctx, userID)
 }

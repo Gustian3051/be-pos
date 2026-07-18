@@ -15,7 +15,7 @@ func NewFoundationRouter(deps Dependencies) *gin.Engine {
 	}
 	r := gin.New()
 	r.Use(platformmw.RequestID(), platformmw.SecurityHeaders(), platformmw.CORS(deps.Config.TrustedOrigins),
-		platformmw.BodyLimit(deps.Config.MaxBodyBytes), platformmw.Logger(deps.Log), platformmw.Recovery(deps.Log))
+		platformmw.Gzip(), platformmw.BodyLimit(deps.Config.MaxBodyBytes), platformmw.Logger(deps.Log), platformmw.Recovery(deps.Log))
 	r.GET("/health/live", func(c *gin.Context) { httpx.OK(c, gin.H{"status": "ok"}) })
 	r.GET("/health/ready", func(c *gin.Context) {
 		if err := deps.DB.Ping(c.Request.Context()); err != nil {

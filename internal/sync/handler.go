@@ -1,10 +1,12 @@
 package sync
 
 import (
+	"errors"
 	"github.com/gin-gonic/gin"
 	"github.com/pos/backend/internal/auth"
 	"github.com/pos/backend/internal/platform/httpx"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -41,13 +43,24 @@ func (h *Handler) Push(c *gin.Context) {
 	c.JSON(status, httpx.Envelope{Data: gin.H{"operations": results}})
 }
 func (h *Handler) Pull(c *gin.Context) {
-	since := time.Unix(0, 0).UTC()
-	if v, e := time.Parse(time.RFC3339Nano, c.Query("cursor")); e == nil {
-		since = v
+	cursor := c.Query("cursor")
+	if cursor == "" {
+		cursor = time.Unix(0, 0).UTC().Format(time.RFC3339Nano)
 	}
-	data, e := h.repo.Pull(c, c.GetString("store_id"), since)
-	if e != nil {
-		httpx.DatabaseError(c, e)
+	limit := 200
+	if value, err := strconv.Atoi(c.Query("limit")); err == nil && value > 0 {
+		limit = value
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	data, err := h.repo.Pull(c, c.GetString("store_id"), cursor, limit)
+	if err != nil {
+		if errors.Is(err, ErrInvalidCursor) {
+			httpx.Fail(c, http.StatusUnprocessableEntity, "invalid_cursor", "penanda pembaruan data tidak valid; mulai ulang proses pembaruan")
+			return
+		}
+		httpx.DatabaseError(c, err)
 		return
 	}
 	httpx.OK(c, data)

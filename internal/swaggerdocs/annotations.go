@@ -21,11 +21,12 @@ type GenericRequest struct {
 	Payload map[string]interface{} `json:"payload,omitempty"`
 }
 
-// BootstrapRequest membuat akun pemilik pertama tanpa identitas toko.
-type BootstrapRequest struct {
-	Username string `json:"username"`
-	FullName string `json:"full_name"`
-	Password string `json:"password"`
+// RegisterRequest mendaftarkan toko dan akun pemilik baru.
+type RegisterRequest struct {
+	StoreName string `json:"store_name"`
+	Username  string `json:"username"`
+	FullName  string `json:"full_name"`
+	Password  string `json:"password"`
 }
 
 // LoginRequest masuk tanpa meminta identitas toko dari pengguna.
@@ -37,16 +38,16 @@ type LoginRequest struct {
 	DeviceFingerprint string `json:"device_fingerprint"`
 }
 
-// PostAuthBootstrap godoc
-// @Summary Membuat akun pemilik pertama pada instalasi baru
+// PostAuthRegister godoc
+// @Summary Mendaftarkan toko dan akun pemilik baru
 // @Tags Auth
 // @Produce json
 // @Accept json
-// @Param request body BootstrapRequest true "Payload JSON"
+// @Param request body RegisterRequest true "Payload JSON"
 // @Success 201 {object} Envelope
 // @Failure 409 {object} Envelope
-// @Router /auth/bootstrap [post]
-func PostAuthBootstrap() {}
+// @Router /auth/register [post]
+func PostAuthRegister() {}
 
 // PostAuthLogin godoc
 // @Summary Masuk menggunakan username dan password
@@ -464,7 +465,7 @@ func PutSuppliersId() {}
 func GetPurchases() {}
 
 // PostPurchases godoc
-// @Summary Catat pembelian draft
+// @Summary Catat pembelian dengan pembayaran penuh atau sebagian
 // @Tags Purchasing
 // @Produce json
 // @Security BearerAuth
@@ -507,8 +508,39 @@ func PostPurchasesIdReceive() {}
 // @Router /purchases/{id}/returns [post]
 func PostPurchasesIdReturns() {}
 
+// GetPayables godoc
+// @Summary Daftar hutang pemasok dari pembelian atau pencatatan manual
+// @Tags Purchasing
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} Envelope
+// @Router /payables [get]
+func GetPayables() {}
+
+// PostPayables godoc
+// @Summary Catat hutang pemasok secara manual
+// @Tags Purchasing
+// @Produce json
+// @Security BearerAuth
+// @Accept json
+// @Param request body GenericRequest true "Payload JSON"
+// @Success 201 {object} Envelope
+// @Failure 422 {object} Envelope
+// @Router /payables [post]
+func PostPayables() {}
+
+// GetPayablesIdPayments godoc
+// @Summary Riwayat cicilan hutang pemasok
+// @Tags Purchasing
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "id"
+// @Success 200 {object} Envelope
+// @Router /payables/{id}/payments [get]
+func GetPayablesIdPayments() {}
+
 // PostPayablesIdPayments godoc
-// @Summary Bayar utang pemasok
+// @Summary Bayar cicilan hutang pemasok
 // @Tags Purchasing
 // @Produce json
 // @Security BearerAuth
@@ -516,8 +548,62 @@ func PostPurchasesIdReturns() {}
 // @Accept json
 // @Param request body GenericRequest true "Payload JSON"
 // @Success 201 {object} Envelope
+// @Failure 409 {object} Envelope
 // @Router /payables/{id}/payments [post]
 func PostPayablesIdPayments() {}
+
+// GetSupplierReceivables godoc
+// @Summary Daftar piutang kepada pemasok
+// @Tags Purchasing
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} Envelope
+// @Router /supplier-receivables [get]
+func GetSupplierReceivables() {}
+
+// PostSupplierReceivables godoc
+// @Summary Catat piutang pemasok secara manual
+// @Tags Purchasing
+// @Produce json
+// @Security BearerAuth
+// @Accept json
+// @Param request body GenericRequest true "Payload JSON"
+// @Success 201 {object} Envelope
+// @Failure 422 {object} Envelope
+// @Router /supplier-receivables [post]
+func PostSupplierReceivables() {}
+
+// GetSupplierReceivablesIdPayments godoc
+// @Summary Riwayat penerimaan cicilan piutang pemasok
+// @Tags Purchasing
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "id"
+// @Success 200 {object} Envelope
+// @Router /supplier-receivables/{id}/payments [get]
+func GetSupplierReceivablesIdPayments() {}
+
+// PostSupplierReceivablesIdPayments godoc
+// @Summary Terima cicilan piutang pemasok
+// @Tags Purchasing
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "id"
+// @Accept json
+// @Param request body GenericRequest true "Payload JSON"
+// @Success 201 {object} Envelope
+// @Failure 409 {object} Envelope
+// @Router /supplier-receivables/{id}/payments [post]
+func PostSupplierReceivablesIdPayments() {}
+
+// GetSupplierDebtsSummary godoc
+// @Summary Ringkasan hutang dan piutang pemasok
+// @Tags Purchasing
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} Envelope
+// @Router /supplier-debts/summary [get]
+func GetSupplierDebtsSummary() {}
 
 // GetShiftsCurrent godoc
 // @Summary Sif aktif perangkat
@@ -666,7 +752,7 @@ func GetAdminRoles() {}
 func GetAdminUsers() {}
 
 // PostAdminUsers godoc
-// @Summary Buat pengguna
+// @Summary Buat akun pengguna pada toko aktif
 // @Tags Administration
 // @Produce json
 // @Security BearerAuth
@@ -749,7 +835,7 @@ func GetAdminAuditLogs() {}
 func GetEmployees() {}
 
 // PostEmployees godoc
-// @Summary Tambah karyawan
+// @Summary Hubungkan akun dan buat kode karyawan otomatis
 // @Tags Employees & Payroll
 // @Produce json
 // @Security BearerAuth
@@ -761,7 +847,7 @@ func GetEmployees() {}
 func PostEmployees() {}
 
 // PutEmployeesId godoc
-// @Summary Ubah profil status dan gaji bulanan karyawan
+// @Summary Ubah akun terkait status dan sistem gaji karyawan
 // @Tags Employees & Payroll
 // @Produce json
 // @Security BearerAuth
@@ -783,7 +869,7 @@ func PutEmployeesId() {}
 func GetEmployeesIdSalaries() {}
 
 // PostEmployeesIdSalaries godoc
-// @Summary Catat pembayaran gaji bulanan
+// @Summary Catat pembayaran gaji bulanan harian atau per jam
 // @Tags Employees & Payroll
 // @Produce json
 // @Security BearerAuth

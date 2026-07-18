@@ -16,13 +16,13 @@ type Handler struct {
 
 func NewHandler(r *Repository, a *audit.Logger) *Handler { return &Handler{r, a} }
 func (h *Handler) List(c *gin.Context) {
-	l, o := httpx.Page(c)
-	v, e := h.repo.List(c, c.GetString("store_id"), c.Query("q"), l, o)
+	page := httpx.Pagination(c)
+	v, e := h.repo.List(c, c.GetString("store_id"), c.Query("q"), page.Limit+1, page.Offset)
 	if e != nil {
 		httpx.DatabaseError(c, e)
 		return
 	}
-	httpx.OK(c, v)
+	httpx.OKPage(c, v, page)
 }
 func (h *Handler) Create(c *gin.Context) {
 	var in Input
@@ -52,15 +52,27 @@ func (h *Handler) Update(c *gin.Context) {
 	h.log(c, "customer.update", v.ID, nil, v, "")
 	httpx.OK(c, v)
 }
+func (h *Handler) Delete(c *gin.Context) {
+	if e := h.repo.Delete(c, c.GetString("store_id"), c.Param("id")); e != nil {
+		if errors.Is(e, ErrCustomerInUse) {
+			httpx.Fail(c, http.StatusConflict, "customer_in_use", "pelanggan memiliki riwayat penjualan atau piutang; nonaktifkan pelanggan sebagai gantinya")
+			return
+		}
+		httpx.DatabaseError(c, e)
+		return
+	}
+	h.log(c, "customer.delete", c.Param("id"), nil, nil, "")
+	httpx.NoContent(c)
+}
 func (h *Handler) Receivables(c *gin.Context) {
-	l, o := httpx.Page(c)
+	page := httpx.Pagination(c)
 	overdue, _ := strconv.ParseBool(c.Query("overdue"))
-	v, e := h.repo.ListReceivables(c, c.GetString("store_id"), c.Query("status"), overdue, l, o)
+	v, e := h.repo.ListReceivables(c, c.GetString("store_id"), c.Query("status"), overdue, page.Limit+1, page.Offset)
 	if e != nil {
 		httpx.DatabaseError(c, e)
 		return
 	}
-	httpx.OK(c, v)
+	httpx.OKPage(c, v, page)
 }
 func (h *Handler) Pay(c *gin.Context) {
 	var in PaymentInput
@@ -71,6 +83,10 @@ func (h *Handler) Pay(c *gin.Context) {
 	v, e := h.repo.Pay(c, c.GetString("store_id"), c.GetString("user_id"), c.Param("id"), in)
 	if errors.Is(e, ErrExcessPayment) {
 		httpx.Fail(c, http.StatusConflict, "excess_payment", "pembayaran melebihi saldo piutang")
+		return
+	}
+	if errors.Is(e, ErrShiftRequired) {
+		httpx.Fail(c, http.StatusConflict, "shift_required", "pembayaran piutang tunai wajib memakai sif aktif")
 		return
 	}
 	if e != nil {
