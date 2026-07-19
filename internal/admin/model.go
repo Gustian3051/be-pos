@@ -16,7 +16,7 @@ type UserUpdate struct {
 
 type StoreInput struct {
 	Name                         string `json:"name" binding:"required,max=150"`
-	BusinessType                 string `json:"business_type" binding:"required,oneof=grocery cafe_restaurant pharmacy building_materials"`
+	BusinessType                 string `json:"business_type" binding:"required,oneof=grocery cafe_restaurant pharmacy building_materials furniture workshop_spareparts"`
 	Address                      string `json:"address"`
 	Phone                        string `json:"phone"`
 	Timezone                     string `json:"timezone" binding:"required"`

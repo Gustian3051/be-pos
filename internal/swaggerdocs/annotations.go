@@ -23,10 +23,11 @@ type GenericRequest struct {
 
 // RegisterRequest mendaftarkan toko dan akun pemilik baru.
 type RegisterRequest struct {
-	StoreName string `json:"store_name"`
-	Username  string `json:"username"`
-	FullName  string `json:"full_name"`
-	Password  string `json:"password"`
+	StoreName    string `json:"store_name"`
+	BusinessType string `json:"business_type"`
+	Username     string `json:"username"`
+	FullName     string `json:"full_name"`
+	Password     string `json:"password"`
 }
 
 // LoginRequest masuk tanpa meminta identitas toko dari pengguna.

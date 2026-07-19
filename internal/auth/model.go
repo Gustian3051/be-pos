@@ -24,10 +24,11 @@ type LoginInput struct {
 }
 
 type RegisterInput struct {
-	StoreName string `json:"store_name"`
-	Username  string `json:"username"`
-	FullName  string `json:"full_name"`
-	Password  string `json:"password"`
+	StoreName    string `json:"store_name"`
+	BusinessType string `json:"business_type"`
+	Username     string `json:"username"`
+	FullName     string `json:"full_name"`
+	Password     string `json:"password"`
 }
 
 type TokenResponse struct {

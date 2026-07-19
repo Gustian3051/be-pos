@@ -30,7 +30,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	customer.Register(r, deps.DB, deps.Audit, authModule.Tokens)
 	employee.Register(r, deps.DB, deps.Audit, authModule.Tokens)
 	purchase.Register(r, deps.DB, deps.Audit, authModule.Tokens)
-	cash.Register(r, deps.DB, deps.Audit, authModule.Tokens)
+	cash.Register(r, deps.DB, deps.Audit, deps.Log, authModule.Tokens)
 	report.Register(r, deps.DB, authModule.Tokens)
 	syncmodule.Register(r, deps.DB, authModule.Tokens, salesRepo, inventoryRepo)
 	admin.Register(r, deps.DB, deps.Audit, authModule.Tokens)

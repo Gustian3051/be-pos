@@ -6,3 +6,6 @@ coverage.out
 .vscode/
 tmp/
 
+
+# Automated QA reports
+qa-reports/

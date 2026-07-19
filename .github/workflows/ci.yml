@@ -38,4 +38,5 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test ./... -race -coverprofile=coverage.out
-      - run: go build ./cmd/api ./cmd/migrate
+      - run: node --check ./scripts/qa-cafe-restaurant.mjs
+      - run: go build ./cmd/api ./cmd/migrate ./cmd/qa-db-verify

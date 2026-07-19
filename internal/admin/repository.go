@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/pos/backend/internal/business"
 )
 
 var ErrRoleNotFound = errors.New("role does not belong to store")
@@ -211,11 +213,34 @@ func (r *Repository) Store(ctx context.Context, storeID string) (map[string]any,
 }
 
 func (r *Repository) UpdateStore(ctx context.Context, storeID string, in StoreInput) (map[string]any, error) {
-	rows, err := maps(ctx, r.db, `UPDATE stores SET name=$2,business_type=$3,address=$4,phone=$5,timezone=$6,receipt_footer=$7,allow_negative_stock=$8,require_debt_approval=$9,discount_approval_threshold_bps=$10,debt_approval_threshold=$11 WHERE id=$1 AND version=$12 RETURNING id,name,business_type,address,phone,timezone,receipt_footer,allow_negative_stock,require_debt_approval,discount_approval_threshold_bps,debt_approval_threshold,version,updated_at`, storeID, in.Name, in.BusinessType, in.Address, in.Phone, in.Timezone, in.ReceiptFooter, in.AllowNegativeStock, in.RequireDebtApproval, in.DiscountApprovalThresholdBPS, in.DebtApprovalThreshold, in.Version)
+	profile, ok := business.ProfileFor(in.BusinessType)
+	if !ok {
+		return nil, errors.New("invalid business type")
+	}
+	tx, err := r.db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	rows, err := maps(ctx, tx, `UPDATE stores SET name=$2,business_type=$3,address=$4,phone=$5,timezone=$6,receipt_footer=$7,allow_negative_stock=$8,require_debt_approval=$9,discount_approval_threshold_bps=$10,debt_approval_threshold=$11 WHERE id=$1 AND version=$12 RETURNING id,name,business_type,address,phone,timezone,receipt_footer,allow_negative_stock,require_debt_approval,discount_approval_threshold_bps,debt_approval_threshold,version,updated_at`, storeID, in.Name, profile.Type, in.Address, in.Phone, in.Timezone, in.ReceiptFooter, in.AllowNegativeStock, in.RequireDebtApproval, in.DiscountApprovalThresholdBPS, in.DebtApprovalThreshold, in.Version)
 	if err != nil || len(rows) == 0 {
 		if err == nil {
 			err = pgx.ErrNoRows
 		}
+		return nil, err
+	}
+	for _, category := range profile.Categories {
+		if _, err = tx.Exec(ctx, `INSERT INTO categories(store_id,name) VALUES($1,$2) ON CONFLICT(store_id,name) DO NOTHING`, storeID, category); err != nil {
+			return nil, err
+		}
+	}
+	for _, unit := range profile.Units {
+		if _, err = tx.Exec(ctx, `INSERT INTO units(store_id,code,name,allows_fraction) VALUES($1,$2,$3,$4) ON CONFLICT(store_id,code) DO NOTHING`, storeID, unit.Code, unit.Name, unit.AllowsFraction); err != nil {
+			return nil, err
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
 		return nil, err
 	}
 	return rows[0], nil

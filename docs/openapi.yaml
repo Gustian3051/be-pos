@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: WarungKasir Backend API
   version: 1.0.0
-  description: API kasir sembako offline-first. Nilai uang adalah integer Rupiah dan kuantitas memakai skala per seribu.
+  description: API POS multi-usaha untuk toko sembako, kafe/restoran, apotek, toko bangunan, toko mebel, serta bengkel dan sparepart. Nilai uang adalah integer Rupiah dan kuantitas memakai skala per seribu.
 servers:
   - url: http://localhost:8080/api/v1
 security:
@@ -260,9 +260,13 @@ components:
   schemas:
     RegisterRequest:
       type: object
-      required: [store_name, username, full_name, password]
+      required: [store_name, business_type, username, full_name, password]
       properties:
         store_name: {type: string, minLength: 2, maxLength: 150, example: Toko Sumber Rezeki}
+        business_type:
+          type: string
+          enum: [grocery, cafe_restaurant, pharmacy, building_materials, furniture, workshop_spareparts]
+          example: grocery
         username: {type: string, minLength: 3, maxLength: 80, example: pemilik}
         full_name: {type: string, maxLength: 150, example: Pemilik Warung}
         password: {type: string, format: password, minLength: 12, maxLength: 128, example: rahasia-kuat-123}

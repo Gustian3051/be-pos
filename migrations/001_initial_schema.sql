@@ -518,7 +518,7 @@ FOR EACH ROW EXECUTE FUNCTION touch_updated_at();
 
 ALTER TABLE stores
   ADD COLUMN business_type varchar(32) NOT NULL DEFAULT 'grocery'
-  CHECK (business_type IN ('grocery','cafe_restaurant','pharmacy','building_materials'));
+  CHECK (business_type IN ('grocery','cafe_restaurant','pharmacy','building_materials','furniture','workshop_spareparts'));
 
 ALTER TABLE products
   ADD COLUMN product_kind varchar(24) NOT NULL DEFAULT 'stock'

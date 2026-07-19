@@ -1,6 +1,6 @@
 # WarungKasir Backend
 
-Backend POS offline-first untuk toko sembako, kafe/restoran, apotek, dan toko bangunan. Versi 2.0 menambahkan profil usaha, atribut produk adaptif, relasi akun–karyawan, penggajian, penghapusan aman khusus pemilik, resep menu, konsumsi bahan, serta harga pokok otomatis.
+Backend POS offline-first untuk toko sembako, kafe/restoran, apotek, toko bangunan, toko mebel, serta bengkel dan sparepart. Versi 2.0 menambahkan profil usaha, atribut produk adaptif, relasi akun–karyawan, penggajian, penghapusan aman khusus pemilik, resep menu, konsumsi bahan, serta harga pokok otomatis.
 
 Backend modular yang mengacu pada SRS WarungKasir v2.0. API dibangun menggunakan Go, Gin, PostgreSQL, pgx, JWT, dan transaksi database serializable untuk operasi stok, resep, perhitungan harga pokok, serta penjualan.
 
@@ -32,7 +32,8 @@ Backend modular yang mengacu pada SRS WarungKasir v2.0. API dibangun menggunakan
 - `menu`: produk racikan yang wajib memiliki satu atau banyak bahan, misalnya Red Velvet. Penjualan mengurangi stok setiap bahan sesuai resep.
 - `ingredient`: bahan baku yang dapat dipakai oleh banyak produk racikan, misalnya susu, bubuk Red Velvet, gula, dan es.
 - `service`: jasa tanpa stok dan tanpa bahan.
-- `medicine` dan `material`: produk stok khusus apotek dan toko bangunan.
+- `medicine`: produk obat dengan data izin edar, dosis, dan kebutuhan resep.
+- `material`: produk dengan spesifikasi/ukuran untuk toko bangunan dan toko mebel.
 
 Pembuatan produk, satuan/harga awal, dan seluruh bahan resep diproses dalam satu transaksi. Jika salah satu bahan tidak valid, tidak ada produk setengah jadi yang tersimpan.
 
@@ -71,15 +72,39 @@ make swagger
 
 ## Registrasi toko dan pemilik
 
-Database tidak lagi membuat toko atau data contoh. Setiap registrasi membuat satu toko baru, role bawaan, satuan dasar, dan akun pemilik secara atomik:
+Setiap registrasi membuat satu toko baru, role bawaan, kategori awal, satuan awal, dan akun pemilik secara atomik. Kategori serta satuan mengikuti jenis usaha yang dipilih; produk dan transaksi tetap kosong:
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/auth/register \
   -H 'Content-Type: application/json' \
-  -d '{"store_name":"Toko Sumber Rezeki","username":"owner","full_name":"Pemilik Toko","password":"GantiPasswordKuat123!"}'
+  -d '{"store_name":"Toko Sumber Rezeki","business_type":"grocery","username":"owner","full_name":"Pemilik Toko","password":"GantiPasswordKuat123!"}'
 ```
 
-`store_name` wajib diisi. Produk, kategori, pemasok, pelanggan, transaksi, dan data usaha lain tidak dibuat sebagai data contoh. Login tetap cukup menggunakan `username` dan `password`; pengguna tidak perlu memasukkan ID toko.
+`store_name` dan `business_type` wajib diisi. Pilihan yang tersedia: `grocery`, `cafe_restaurant`, `pharmacy`, `building_materials`, `furniture`, dan `workshop_spareparts`. Produk, pemasok, pelanggan, transaksi, dan stok tidak dibuat sebagai data contoh. Login tetap cukup menggunakan `username` dan `password`; pengguna tidak perlu memasukkan ID toko.
+
+## Seed 500 produk toko sembako
+
+Paket menyertakan `seeds/grocery_products_500.csv` berisi tepat 500 produk pengujian yang mencakup seluruh kategori awal toko sembako: sembako, bumbu dan bahan masak, makanan instan, minuman, makanan ringan, rokok, perawatan diri, perawatan rumah, produk bayi, dan produk rumah tangga. Seed ini **opsional**, tidak dijalankan saat registrasi, dan tidak membuat stok atau transaksi palsu.
+
+Cara termudah di Windows:
+
+```bat
+seed-grocery-products.bat
+```
+
+Atau jalankan langsung menggunakan nama pengguna akun pemilik:
+
+```bash
+go run ./cmd/seed-grocery-products -username owner
+```
+
+Bila nama pengguna pemilik dipakai pada lebih dari satu toko, gunakan ID toko:
+
+```bash
+go run ./cmd/seed-grocery-products -store-id <uuid-toko>
+```
+
+Perintah aman dijalankan ulang: SKU seed `GRC-0001` sampai `GRC-0500` akan diperbarui, bukan digandakan. Seeder menolak toko selain jenis `grocery` dan menolak menimpa SKU `GRC-*` yang bukan berasal dari seed ini.
 
 ## Konvensi data
 
@@ -103,6 +128,7 @@ GitHub Actions menjalankan format check, vet, test dengan race detector, coverag
 ```text
 cmd/api                 entrypoint HTTP API
 cmd/migrate             migration runner
+cmd/seed-grocery-products seed opsional 500 produk sembako
 internal/app            composition root
 internal/auth           authentication dan RBAC
 internal/catalog        produk, satuan, dan harga
@@ -115,6 +141,8 @@ internal/cash           sif dan kas
 internal/report         laporan operasional/keuangan
 internal/sync           sinkronisasi offline-first
 internal/admin          pengguna, toko, perangkat, audit
+internal/business       profil jenis usaha dan data awal
+internal/seed           seeder produk pengujian yang idempoten
 internal/platform       infrastruktur lintas modul
 migrations              skema PostgreSQL
 docs                    OpenAPI dan matriks SRS

@@ -76,7 +76,7 @@ func (s *Service) Register(ctx context.Context, input RegisterInput) (User, erro
 	if err != nil {
 		return User{}, err
 	}
-	return s.repo.RegisterStoreOwner(ctx, input.StoreName, input.Username, input.FullName, string(hash))
+	return s.repo.RegisterStoreOwner(ctx, input.StoreName, input.BusinessType, input.Username, input.FullName, string(hash))
 }
 
 func (s *Service) OfflineGrant(ctx context.Context, userID, deviceID string) (map[string]any, error) {

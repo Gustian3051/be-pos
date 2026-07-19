@@ -46,6 +46,17 @@ func main() {
 		if _, err := conn.Exec(ctx, string(body)); err != nil {
 			log.Fatalf("migration %s: %v", version, err)
 		}
+		// Every successful migration must be recorded by the runner. Older
+		// migration files also insert their own version, so ON CONFLICT keeps
+		// this compatible while preventing future migrations from being
+		// applied without a schema_migrations record.
+		if _, err := conn.Exec(ctx, `
+			INSERT INTO schema_migrations(version)
+			VALUES ($1)
+			ON CONFLICT (version) DO NOTHING
+		`, version); err != nil {
+			log.Fatalf("record migration %s: %v", version, err)
+		}
 		fmt.Printf("applied %s\n", version)
 	}
 	if err := applyCompatibilityRepairs(ctx, conn); err != nil {
@@ -55,6 +66,24 @@ func main() {
 
 func applyCompatibilityRepairs(ctx context.Context, conn *pgx.Conn) error {
 	_, err := conn.Exec(ctx, `
+ALTER TABLE IF EXISTS cash_movements ADD COLUMN IF NOT EXISTS fund_source varchar(16) NOT NULL DEFAULT 'cashier';
+UPDATE cash_movements SET fund_source='cashier' WHERE fund_source IS NULL OR fund_source='';
+ALTER TABLE IF EXISTS cash_movements ALTER COLUMN fund_source SET DEFAULT 'cashier';
+ALTER TABLE IF EXISTS cash_movements ALTER COLUMN fund_source SET NOT NULL;
+ALTER TABLE IF EXISTS cash_movements DROP CONSTRAINT IF EXISTS cash_movements_fund_source_check;
+ALTER TABLE IF EXISTS cash_movements ADD CONSTRAINT cash_movements_fund_source_check CHECK(fund_source IN ('cashier','owner'));
+ALTER TABLE IF EXISTS cash_movements DROP CONSTRAINT IF EXISTS cash_movements_movement_type_check;
+ALTER TABLE IF EXISTS cash_movements ADD CONSTRAINT cash_movements_movement_type_check CHECK(movement_type IN ('income','expense','capital','owner_draw','correction'));
+ALTER TABLE IF EXISTS cash_movements DROP CONSTRAINT IF EXISTS cash_movements_direction_check;
+ALTER TABLE IF EXISTS cash_movements ADD CONSTRAINT cash_movements_direction_check CHECK(direction IN ('in','out'));
+ALTER TABLE IF EXISTS cash_movements ALTER COLUMN id SET DEFAULT gen_random_uuid();
+CREATE INDEX IF NOT EXISTS cash_movements_shift_source_time_idx ON cash_movements(store_id,shift_id,fund_source,created_at DESC,id) WHERE shift_id IS NOT NULL;
+
+ALTER TABLE IF EXISTS payments ADD COLUMN IF NOT EXISTS fund_source varchar(16) NOT NULL DEFAULT 'cashier';
+UPDATE payments SET fund_source='cashier' WHERE fund_source IS NULL OR fund_source='';
+ALTER TABLE IF EXISTS payments ALTER COLUMN fund_source SET DEFAULT 'cashier';
+ALTER TABLE IF EXISTS payments ALTER COLUMN fund_source SET NOT NULL;
+
 ALTER TABLE IF EXISTS purchases ALTER COLUMN status TYPE varchar(32);
 ALTER TABLE IF EXISTS purchases DROP CONSTRAINT IF EXISTS purchases_status_check;
 ALTER TABLE IF EXISTS purchases ADD CONSTRAINT purchases_status_check

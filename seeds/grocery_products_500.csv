@@ -1,0 +1,501 @@
+sku,barcode,name,brand,category,base_unit_code,minimum_stock,sale_price_general,sale_price_reseller,sale_price_agent,purchase_price,track_batch
+GRC-0001,8997000000012,Beras Putih Nusantara 1 kg,Nusantara,Sembako,PACK,12,14500,14000,13500,11500,false
+GRC-0002,8997000000029,Beras Putih Nusantara 2 kg,Nusantara,Sembako,PACK,19,29000,28000,27000,23000,false
+GRC-0003,8997000000036,Beras Putih Nusantara 5 kg,Nusantara,Sembako,PACK,26,72500,70000,67000,57000,false
+GRC-0004,8997000000043,Beras Putih Nusantara 10 kg,Nusantara,Sembako,PACK,7,145000,139500,133500,113500,false
+GRC-0005,8997000000050,Beras Putih Nusantara 25 kg,Nusantara,Sembako,PACK,14,362500,348000,333500,283000,false
+GRC-0006,8997000000067,Beras Putih Sejahtera 1 kg,Sejahtera,Sembako,PACK,21,15500,15000,14500,12500,false
+GRC-0007,8997000000074,Beras Putih Sejahtera 2 kg,Sejahtera,Sembako,PACK,28,31000,30000,29000,24500,false
+GRC-0008,8997000000081,Beras Putih Sejahtera 5 kg,Sejahtera,Sembako,PACK,9,77000,74000,71000,60500,false
+GRC-0009,8997000000098,Beras Putih Sejahtera 10 kg,Sejahtera,Sembako,PACK,16,154000,148000,142000,120500,false
+GRC-0010,8997000000104,Beras Putih Sejahtera 25 kg,Sejahtera,Sembako,PACK,23,384500,369500,354000,300000,false
+GRC-0011,8997000000111,Beras Putih Maju Jaya 1 kg,Maju Jaya,Sembako,PACK,30,16500,16000,15500,13000,false
+GRC-0012,8997000000128,Beras Putih Maju Jaya 2 kg,Maju Jaya,Sembako,PACK,11,32500,31500,30000,25500,false
+GRC-0013,8997000000135,Beras Putih Maju Jaya 5 kg,Maju Jaya,Sembako,PACK,18,81500,78500,75000,64000,false
+GRC-0014,8997000000142,Beras Putih Maju Jaya 10 kg,Maju Jaya,Sembako,PACK,25,162500,156000,149500,127000,false
+GRC-0015,8997000000159,Beras Putih Maju Jaya 25 kg,Maju Jaya,Sembako,PACK,6,406500,390500,374000,317500,false
+GRC-0016,8997000000166,Beras Putih Pilihan Kita 1 kg,Pilihan Kita,Sembako,PACK,13,17500,17000,16500,14000,false
+GRC-0017,8997000000173,Beras Putih Pilihan Kita 2 kg,Pilihan Kita,Sembako,PACK,20,34500,33500,32000,27000,false
+GRC-0018,8997000000180,Beras Putih Pilihan Kita 5 kg,Pilihan Kita,Sembako,PACK,27,86000,83000,79500,67500,false
+GRC-0019,8997000000197,Beras Putih Pilihan Kita 10 kg,Pilihan Kita,Sembako,PACK,8,171500,165000,158000,134000,false
+GRC-0020,8997000000203,Beras Putih Pilihan Kita 25 kg,Pilihan Kita,Sembako,PACK,15,428000,411000,394000,334000,false
+GRC-0021,8997000000210,Beras Premium Nusantara 1 kg,Nusantara,Sembako,PACK,22,17500,17000,16500,14000,false
+GRC-0022,8997000000227,Beras Premium Nusantara 2 kg,Nusantara,Sembako,PACK,29,35000,34000,32500,27500,false
+GRC-0023,8997000000234,Beras Premium Nusantara 5 kg,Nusantara,Sembako,PACK,10,87500,84000,80500,68500,false
+GRC-0024,8997000000241,Beras Premium Nusantara 10 kg,Nusantara,Sembako,PACK,17,175000,168000,161000,136500,false
+GRC-0025,8997000000258,Beras Premium Nusantara 25 kg,Nusantara,Sembako,PACK,24,437500,420000,402500,341500,false
+GRC-0026,8997000000265,Beras Premium Sejahtera 1 kg,Sejahtera,Sembako,PACK,5,19000,18500,17500,15000,false
+GRC-0027,8997000000272,Beras Premium Sejahtera 2 kg,Sejahtera,Sembako,PACK,12,37500,36000,34500,29500,false
+GRC-0028,8997000000289,Beras Premium Sejahtera 5 kg,Sejahtera,Sembako,PACK,19,93000,89500,86000,73000,false
+GRC-0029,8997000000296,Beras Premium Sejahtera 10 kg,Sejahtera,Sembako,PACK,26,185500,178500,171000,145000,false
+GRC-0030,8997000000302,Beras Premium Sejahtera 25 kg,Sejahtera,Sembako,PACK,7,464000,445500,427000,362000,false
+GRC-0031,8997000000319,Beras Premium Maju Jaya 1 kg,Maju Jaya,Sembako,PACK,14,20000,19500,18500,16000,false
+GRC-0032,8997000000326,Beras Premium Maju Jaya 2 kg,Maju Jaya,Sembako,PACK,21,39500,38000,36500,31000,false
+GRC-0033,8997000000333,Beras Premium Maju Jaya 5 kg,Maju Jaya,Sembako,PACK,28,98500,95000,91000,77000,false
+GRC-0034,8997000000340,Beras Premium Maju Jaya 10 kg,Maju Jaya,Sembako,PACK,9,196500,189000,181000,153500,false
+GRC-0035,8997000000357,Beras Premium Maju Jaya 25 kg,Maju Jaya,Sembako,PACK,16,490500,471000,451500,383000,false
+GRC-0036,8997000000364,Beras Premium Pilihan Kita 1 kg,Pilihan Kita,Sembako,PACK,23,21000,20500,19500,16500,false
+GRC-0037,8997000000371,Beras Premium Pilihan Kita 2 kg,Pilihan Kita,Sembako,PACK,30,41500,40000,38500,32500,false
+GRC-0038,8997000000388,Beras Premium Pilihan Kita 5 kg,Pilihan Kita,Sembako,PACK,11,103500,99500,95500,81000,false
+GRC-0039,8997000000395,Beras Premium Pilihan Kita 10 kg,Pilihan Kita,Sembako,PACK,18,206500,198500,190000,161500,false
+GRC-0040,8997000000401,Beras Premium Pilihan Kita 25 kg,Pilihan Kita,Sembako,PACK,25,516500,496000,475500,403000,false
+GRC-0041,8997000000418,Gula Pasir Nusantara 500 g,Nusantara,Sembako,PACK,6,8500,8500,8000,7000,false
+GRC-0042,8997000000425,Gula Pasir Nusantara 1 kg,Nusantara,Sembako,PACK,13,17000,16500,16000,13500,false
+GRC-0043,8997000000432,Gula Pasir Nusantara 2 kg,Nusantara,Sembako,PACK,20,34000,33000,31500,27000,false
+GRC-0044,8997000000449,Gula Pasir Nusantara 5 kg,Nusantara,Sembako,PACK,27,85000,82000,78500,66500,false
+GRC-0045,8997000000456,Gula Pasir Nusantara 10 kg,Nusantara,Sembako,PACK,8,170000,163500,156500,133000,false
+GRC-0046,8997000000463,Gula Pasir Sejahtera 500 g,Sejahtera,Sembako,PACK,15,9500,9500,9000,7500,false
+GRC-0047,8997000000470,Gula Pasir Sejahtera 1 kg,Sejahtera,Sembako,PACK,22,18500,18000,17500,14500,false
+GRC-0048,8997000000487,Gula Pasir Sejahtera 2 kg,Sejahtera,Sembako,PACK,29,36500,35500,34000,28500,false
+GRC-0049,8997000000494,Gula Pasir Sejahtera 5 kg,Sejahtera,Sembako,PACK,10,90500,87000,83500,71000,false
+GRC-0050,8997000000500,Gula Pasir Sejahtera 10 kg,Sejahtera,Sembako,PACK,17,180500,173500,166500,141000,false
+GRC-0051,8997000000517,Gula Pasir Maju Jaya 500 g,Maju Jaya,Sembako,PACK,24,10000,10000,9500,8000,false
+GRC-0052,8997000000524,Gula Pasir Maju Jaya 1 kg,Maju Jaya,Sembako,PACK,5,19500,19000,18000,15500,false
+GRC-0053,8997000000531,Gula Pasir Maju Jaya 2 kg,Maju Jaya,Sembako,PACK,12,38500,37000,35500,30500,false
+GRC-0054,8997000000548,Gula Pasir Maju Jaya 5 kg,Maju Jaya,Sembako,PACK,19,95500,92000,88000,74500,false
+GRC-0055,8997000000555,Gula Pasir Maju Jaya 10 kg,Maju Jaya,Sembako,PACK,26,190500,183000,175500,149000,false
+GRC-0056,8997000000562,Gula Pasir Pilihan Kita 500 g,Pilihan Kita,Sembako,PACK,7,10500,10500,10000,8500,false
+GRC-0057,8997000000579,Gula Pasir Pilihan Kita 1 kg,Pilihan Kita,Sembako,PACK,14,20500,20000,19000,16000,false
+GRC-0058,8997000000586,Gula Pasir Pilihan Kita 2 kg,Pilihan Kita,Sembako,PACK,21,40500,39000,37500,32000,false
+GRC-0059,8997000000593,Gula Pasir Pilihan Kita 5 kg,Pilihan Kita,Sembako,PACK,28,100500,96500,92500,78500,false
+GRC-0060,8997000000609,Gula Pasir Pilihan Kita 10 kg,Pilihan Kita,Sembako,PACK,9,201000,193000,185000,157000,false
+GRC-0061,8997000000616,Tepung Terigu Nusantara 500 g,Nusantara,Bumbu & bahan masak,PACK,16,6500,6500,6000,5500,false
+GRC-0062,8997000000623,Tepung Terigu Nusantara 1 kg,Nusantara,Bumbu & bahan masak,PACK,23,13000,12500,12000,10500,false
+GRC-0063,8997000000630,Tepung Terigu Nusantara 2 kg,Nusantara,Bumbu & bahan masak,PACK,30,26000,25000,24000,20500,false
+GRC-0064,8997000000647,Tepung Terigu Nusantara 5 kg,Nusantara,Bumbu & bahan masak,PACK,11,65000,62500,60000,51000,false
+GRC-0065,8997000000654,Tepung Terigu Nusantara 10 kg,Nusantara,Bumbu & bahan masak,PACK,18,130000,125000,120000,101500,false
+GRC-0066,8997000000661,Tepung Terigu Sejahtera 500 g,Sejahtera,Bumbu & bahan masak,PACK,25,7000,7000,6500,5500,false
+GRC-0067,8997000000678,Tepung Terigu Sejahtera 1 kg,Sejahtera,Bumbu & bahan masak,PACK,6,14000,13500,13000,11000,false
+GRC-0068,8997000000685,Tepung Terigu Sejahtera 2 kg,Sejahtera,Bumbu & bahan masak,PACK,13,28000,27000,26000,22000,false
+GRC-0069,8997000000692,Tepung Terigu Sejahtera 5 kg,Sejahtera,Bumbu & bahan masak,PACK,20,69000,66500,63500,54000,false
+GRC-0070,8997000000708,Tepung Terigu Sejahtera 10 kg,Sejahtera,Bumbu & bahan masak,PACK,27,138000,132500,127000,108000,false
+GRC-0071,8997000000715,Tepung Terigu Maju Jaya 500 g,Maju Jaya,Bumbu & bahan masak,PACK,8,7500,7500,7000,6000,false
+GRC-0072,8997000000722,Tepung Terigu Maju Jaya 1 kg,Maju Jaya,Bumbu & bahan masak,PACK,15,15000,14500,14000,12000,false
+GRC-0073,8997000000739,Tepung Terigu Maju Jaya 2 kg,Maju Jaya,Bumbu & bahan masak,PACK,22,29500,28500,27500,23500,false
+GRC-0074,8997000000746,Tepung Terigu Maju Jaya 5 kg,Maju Jaya,Bumbu & bahan masak,PACK,29,73000,70500,67500,57000,false
+GRC-0075,8997000000753,Tepung Terigu Maju Jaya 10 kg,Maju Jaya,Bumbu & bahan masak,PACK,10,146000,140500,134500,114000,false
+GRC-0076,8997000000760,Tepung Terigu Pilihan Kita 500 g,Pilihan Kita,Bumbu & bahan masak,PACK,17,8000,8000,7500,6500,false
+GRC-0077,8997000000777,Tepung Terigu Pilihan Kita 1 kg,Pilihan Kita,Bumbu & bahan masak,PACK,24,15500,15000,14500,12500,false
+GRC-0078,8997000000784,Tepung Terigu Pilihan Kita 2 kg,Pilihan Kita,Bumbu & bahan masak,PACK,5,31000,30000,29000,24500,false
+GRC-0079,8997000000791,Tepung Terigu Pilihan Kita 5 kg,Pilihan Kita,Bumbu & bahan masak,PACK,12,77000,74000,71000,60500,false
+GRC-0080,8997000000807,Tepung Terigu Pilihan Kita 10 kg,Pilihan Kita,Bumbu & bahan masak,PACK,19,153500,147500,141500,120000,false
+GRC-0081,8997000000814,Minyak Goreng Pouch Nusantara 500 ml,Nusantara,Sembako,PACK,26,9000,9000,8500,7500,false
+GRC-0082,8997000000821,Minyak Goreng Pouch Nusantara 1 L,Nusantara,Sembako,PACK,7,18000,17500,17000,14500,false
+GRC-0083,8997000000838,Minyak Goreng Pouch Nusantara 2 L,Nusantara,Sembako,PACK,14,36000,35000,33500,28500,false
+GRC-0084,8997000000845,Minyak Goreng Pouch Nusantara 5 L,Nusantara,Sembako,PACK,21,90000,86500,83000,70500,false
+GRC-0085,8997000000852,Minyak Goreng Pouch Nusantara 10 L,Nusantara,Sembako,PACK,28,180000,173000,166000,140500,false
+GRC-0086,8997000000869,Minyak Goreng Pouch Sejahtera 500 ml,Sejahtera,Sembako,PACK,9,10000,10000,9500,8000,false
+GRC-0087,8997000000876,Minyak Goreng Pouch Sejahtera 1 L,Sejahtera,Sembako,PACK,16,19500,19000,18000,15500,false
+GRC-0088,8997000000883,Minyak Goreng Pouch Sejahtera 2 L,Sejahtera,Sembako,PACK,23,38500,37000,35500,30500,false
+GRC-0089,8997000000890,Minyak Goreng Pouch Sejahtera 5 L,Sejahtera,Sembako,PACK,30,95500,92000,88000,74500,false
+GRC-0090,8997000000906,Minyak Goreng Pouch Sejahtera 10 L,Sejahtera,Sembako,PACK,11,191000,183500,176000,149000,false
+GRC-0091,8997000000913,Minyak Goreng Pouch Maju Jaya 500 ml,Maju Jaya,Sembako,PACK,18,10500,10500,10000,8500,false
+GRC-0092,8997000000920,Minyak Goreng Pouch Maju Jaya 1 L,Maju Jaya,Sembako,PACK,25,20500,20000,19000,16000,false
+GRC-0093,8997000000937,Minyak Goreng Pouch Maju Jaya 2 L,Maju Jaya,Sembako,PACK,6,40500,39000,37500,32000,false
+GRC-0094,8997000000944,Minyak Goreng Pouch Maju Jaya 5 L,Maju Jaya,Sembako,PACK,13,101000,97000,93000,79000,false
+GRC-0095,8997000000951,Minyak Goreng Pouch Maju Jaya 10 L,Maju Jaya,Sembako,PACK,20,202000,194000,186000,158000,false
+GRC-0096,8997000000968,Minyak Goreng Pouch Pilihan Kita 500 ml,Pilihan Kita,Sembako,PACK,27,11000,11000,10500,9000,false
+GRC-0097,8997000000975,Minyak Goreng Pouch Pilihan Kita 1 L,Pilihan Kita,Sembako,PACK,8,21500,21000,20000,17000,false
+GRC-0098,8997000000982,Minyak Goreng Pouch Pilihan Kita 2 L,Pilihan Kita,Sembako,PACK,15,42500,41000,39500,33500,false
+GRC-0099,8997000000999,Minyak Goreng Pouch Pilihan Kita 5 L,Pilihan Kita,Sembako,PACK,22,106500,102500,98000,83500,false
+GRC-0100,8997000001002,Minyak Goreng Pouch Pilihan Kita 10 L,Pilihan Kita,Sembako,PACK,29,212500,204000,195500,166000,false
+GRC-0101,8997000001019,Minyak Goreng Botol Nusantara 500 ml,Nusantara,Sembako,BTL,10,10000,10000,9500,8000,false
+GRC-0102,8997000001026,Minyak Goreng Botol Nusantara 1 L,Nusantara,Sembako,BTL,17,19500,19000,18000,15500,false
+GRC-0103,8997000001033,Minyak Goreng Botol Nusantara 2 L,Nusantara,Sembako,BTL,24,39000,37500,36000,30500,false
+GRC-0104,8997000001040,Minyak Goreng Botol Nusantara 5 L,Nusantara,Sembako,BTL,5,97500,94000,90000,76500,false
+GRC-0105,8997000001057,Minyak Goreng Botol Nusantara 10 L,Nusantara,Sembako,BTL,12,195000,187500,179500,152500,false
+GRC-0106,8997000001064,Minyak Goreng Botol Sejahtera 500 ml,Sejahtera,Sembako,BTL,19,10500,10500,10000,8500,false
+GRC-0107,8997000001071,Minyak Goreng Botol Sejahtera 1 L,Sejahtera,Sembako,BTL,26,21000,20500,19500,16500,false
+GRC-0108,8997000001088,Minyak Goreng Botol Sejahtera 2 L,Sejahtera,Sembako,BTL,7,41500,40000,38500,32500,false
+GRC-0109,8997000001095,Minyak Goreng Botol Sejahtera 5 L,Sejahtera,Sembako,BTL,14,103500,99500,95500,81000,false
+GRC-0110,8997000001101,Minyak Goreng Botol Sejahtera 10 L,Sejahtera,Sembako,BTL,21,207000,199000,190500,161500,false
+GRC-0111,8997000001118,Minyak Goreng Botol Maju Jaya 500 ml,Maju Jaya,Sembako,BTL,28,11000,11000,10500,9000,false
+GRC-0112,8997000001125,Minyak Goreng Botol Maju Jaya 1 L,Maju Jaya,Sembako,BTL,9,22000,21500,20500,17500,false
+GRC-0113,8997000001132,Minyak Goreng Botol Maju Jaya 2 L,Maju Jaya,Sembako,BTL,16,44000,42500,40500,34500,false
+GRC-0114,8997000001149,Minyak Goreng Botol Maju Jaya 5 L,Maju Jaya,Sembako,BTL,23,109500,105500,101000,85500,false
+GRC-0115,8997000001156,Minyak Goreng Botol Maju Jaya 10 L,Maju Jaya,Sembako,BTL,30,218500,210000,201500,170500,false
+GRC-0116,8997000001163,Minyak Goreng Botol Pilihan Kita 500 ml,Pilihan Kita,Sembako,BTL,11,12000,12000,11500,9500,false
+GRC-0117,8997000001170,Minyak Goreng Botol Pilihan Kita 1 L,Pilihan Kita,Sembako,BTL,18,23500,23000,22000,18500,false
+GRC-0118,8997000001187,Minyak Goreng Botol Pilihan Kita 2 L,Pilihan Kita,Sembako,BTL,25,46500,45000,43000,36500,false
+GRC-0119,8997000001194,Minyak Goreng Botol Pilihan Kita 5 L,Pilihan Kita,Sembako,BTL,6,115500,111000,106500,90500,false
+GRC-0120,8997000001200,Minyak Goreng Botol Pilihan Kita 10 L,Pilihan Kita,Sembako,BTL,13,230500,221500,212500,180000,false
+GRC-0121,8997000001217,Garam Halus Nusantara 100 g,Nusantara,Bumbu & bahan masak,PACK,20,1000,1000,1000,1000,false
+GRC-0122,8997000001224,Garam Halus Nusantara 250 g,Nusantara,Bumbu & bahan masak,PACK,27,1500,1500,1500,1500,false
+GRC-0123,8997000001231,Garam Halus Nusantara 500 g,Nusantara,Bumbu & bahan masak,PACK,8,2500,2500,2500,2000,false
+GRC-0124,8997000001248,Garam Halus Nusantara 1 kg,Nusantara,Bumbu & bahan masak,PACK,15,5000,5000,5000,4000,false
+GRC-0125,8997000001255,Garam Halus Nusantara 2 kg,Nusantara,Bumbu & bahan masak,PACK,22,10000,10000,9500,8000,false
+GRC-0126,8997000001262,Garam Halus Sejahtera 100 g,Sejahtera,Bumbu & bahan masak,PACK,29,1000,1000,1000,1000,false
+GRC-0127,8997000001279,Garam Halus Sejahtera 250 g,Sejahtera,Bumbu & bahan masak,PACK,10,1500,1500,1500,1500,false
+GRC-0128,8997000001286,Garam Halus Sejahtera 500 g,Sejahtera,Bumbu & bahan masak,PACK,17,3000,3000,3000,2500,false
+GRC-0129,8997000001293,Garam Halus Sejahtera 1 kg,Sejahtera,Bumbu & bahan masak,PACK,24,5500,5500,5500,4500,false
+GRC-0130,8997000001309,Garam Halus Sejahtera 2 kg,Sejahtera,Bumbu & bahan masak,PACK,5,11000,11000,10500,9000,false
+GRC-0131,8997000001316,Garam Halus Maju Jaya 100 g,Maju Jaya,Bumbu & bahan masak,PACK,12,1000,1000,1000,1000,false
+GRC-0132,8997000001323,Garam Halus Maju Jaya 250 g,Maju Jaya,Bumbu & bahan masak,PACK,19,1500,1500,1500,1500,false
+GRC-0133,8997000001330,Garam Halus Maju Jaya 500 g,Maju Jaya,Bumbu & bahan masak,PACK,26,3000,3000,3000,2500,false
+GRC-0134,8997000001347,Garam Halus Maju Jaya 1 kg,Maju Jaya,Bumbu & bahan masak,PACK,7,6000,6000,6000,5000,false
+GRC-0135,8997000001354,Garam Halus Maju Jaya 2 kg,Maju Jaya,Bumbu & bahan masak,PACK,14,11500,11500,11000,9000,false
+GRC-0136,8997000001361,Garam Halus Pilihan Kita 100 g,Pilihan Kita,Bumbu & bahan masak,PACK,21,1000,1000,1000,1000,false
+GRC-0137,8997000001378,Garam Halus Pilihan Kita 250 g,Pilihan Kita,Bumbu & bahan masak,PACK,28,1500,1500,1500,1500,false
+GRC-0138,8997000001385,Garam Halus Pilihan Kita 500 g,Pilihan Kita,Bumbu & bahan masak,PACK,9,3000,3000,3000,2500,false
+GRC-0139,8997000001392,Garam Halus Pilihan Kita 1 kg,Pilihan Kita,Bumbu & bahan masak,PACK,16,6000,6000,6000,5000,false
+GRC-0140,8997000001408,Garam Halus Pilihan Kita 2 kg,Pilihan Kita,Bumbu & bahan masak,PACK,23,12000,12000,11500,9500,false
+GRC-0141,8997000001415,Kecap Manis Nusantara 135 ml,Nusantara,Bumbu & bahan masak,BTL,30,2500,2500,2500,2000,false
+GRC-0142,8997000001422,Kecap Manis Nusantara 275 ml,Nusantara,Bumbu & bahan masak,BTL,11,4500,4500,4500,4000,false
+GRC-0143,8997000001439,Kecap Manis Nusantara 520 ml,Nusantara,Bumbu & bahan masak,BTL,18,8000,8000,7500,6500,false
+GRC-0144,8997000001446,Kecap Manis Nusantara 1 L,Nusantara,Bumbu & bahan masak,BTL,25,15000,14500,14000,12000,false
+GRC-0145,8997000001453,Kecap Manis Nusantara 2 L,Nusantara,Bumbu & bahan masak,BTL,6,30000,29000,28000,23500,false
+GRC-0146,8997000001460,Kecap Manis Sejahtera 135 ml,Sejahtera,Bumbu & bahan masak,BTL,13,2500,2500,2500,2000,false
+GRC-0147,8997000001477,Kecap Manis Sejahtera 275 ml,Sejahtera,Bumbu & bahan masak,BTL,20,4500,4500,4500,4000,false
+GRC-0148,8997000001484,Kecap Manis Sejahtera 520 ml,Sejahtera,Bumbu & bahan masak,BTL,27,8500,8500,8000,7000,false
+GRC-0149,8997000001491,Kecap Manis Sejahtera 1 L,Sejahtera,Bumbu & bahan masak,BTL,8,16000,15500,15000,12500,false
+GRC-0150,8997000001507,Kecap Manis Sejahtera 2 L,Sejahtera,Bumbu & bahan masak,BTL,15,32000,31000,29500,25000,false
+GRC-0151,8997000001514,Kecap Manis Maju Jaya 135 ml,Maju Jaya,Bumbu & bahan masak,BTL,22,2500,2500,2500,2000,false
+GRC-0152,8997000001521,Kecap Manis Maju Jaya 275 ml,Maju Jaya,Bumbu & bahan masak,BTL,29,5000,5000,5000,4000,false
+GRC-0153,8997000001538,Kecap Manis Maju Jaya 520 ml,Maju Jaya,Bumbu & bahan masak,BTL,10,9000,9000,8500,7500,false
+GRC-0154,8997000001545,Kecap Manis Maju Jaya 1 L,Maju Jaya,Bumbu & bahan masak,BTL,17,17000,16500,16000,13500,false
+GRC-0155,8997000001552,Kecap Manis Maju Jaya 2 L,Maju Jaya,Bumbu & bahan masak,BTL,24,34000,33000,31500,27000,false
+GRC-0156,8997000001569,Kecap Manis Pilihan Kita 135 ml,Pilihan Kita,Bumbu & bahan masak,BTL,5,2500,2500,2500,2000,false
+GRC-0157,8997000001576,Kecap Manis Pilihan Kita 275 ml,Pilihan Kita,Bumbu & bahan masak,BTL,12,5000,5000,5000,4000,false
+GRC-0158,8997000001583,Kecap Manis Pilihan Kita 520 ml,Pilihan Kita,Bumbu & bahan masak,BTL,19,9500,9500,9000,7500,false
+GRC-0159,8997000001590,Kecap Manis Pilihan Kita 1 L,Pilihan Kita,Bumbu & bahan masak,BTL,26,18000,17500,17000,14500,false
+GRC-0160,8997000001606,Kecap Manis Pilihan Kita 2 L,Pilihan Kita,Bumbu & bahan masak,BTL,7,35500,34500,33000,28000,false
+GRC-0161,8997000001613,Saus Sambal Nusantara 135 ml,Nusantara,Bumbu & bahan masak,BTL,14,2000,2000,2000,2000,false
+GRC-0162,8997000001620,Saus Sambal Nusantara 275 ml,Nusantara,Bumbu & bahan masak,BTL,21,4000,4000,4000,3500,false
+GRC-0163,8997000001637,Saus Sambal Nusantara 500 ml,Nusantara,Bumbu & bahan masak,BTL,28,7000,7000,6500,5500,false
+GRC-0164,8997000001644,Saus Sambal Nusantara 1 L,Nusantara,Bumbu & bahan masak,BTL,9,14000,13500,13000,11000,false
+GRC-0165,8997000001651,Saus Sambal Nusantara 2 L,Nusantara,Bumbu & bahan masak,BTL,16,28000,27000,26000,22000,false
+GRC-0166,8997000001668,Saus Sambal Sejahtera 135 ml,Sejahtera,Bumbu & bahan masak,BTL,23,2500,2500,2500,2000,false
+GRC-0167,8997000001675,Saus Sambal Sejahtera 275 ml,Sejahtera,Bumbu & bahan masak,BTL,30,4500,4500,4500,4000,false
+GRC-0168,8997000001682,Saus Sambal Sejahtera 500 ml,Sejahtera,Bumbu & bahan masak,BTL,11,7500,7500,7000,6000,false
+GRC-0169,8997000001699,Saus Sambal Sejahtera 1 L,Sejahtera,Bumbu & bahan masak,BTL,18,15000,14500,14000,12000,false
+GRC-0170,8997000001705,Saus Sambal Sejahtera 2 L,Sejahtera,Bumbu & bahan masak,BTL,25,30000,29000,28000,23500,false
+GRC-0171,8997000001712,Saus Sambal Maju Jaya 135 ml,Maju Jaya,Bumbu & bahan masak,BTL,6,2500,2500,2500,2000,false
+GRC-0172,8997000001729,Saus Sambal Maju Jaya 275 ml,Maju Jaya,Bumbu & bahan masak,BTL,13,4500,4500,4500,4000,false
+GRC-0173,8997000001736,Saus Sambal Maju Jaya 500 ml,Maju Jaya,Bumbu & bahan masak,BTL,20,8000,8000,7500,6500,false
+GRC-0174,8997000001743,Saus Sambal Maju Jaya 1 L,Maju Jaya,Bumbu & bahan masak,BTL,27,16000,15500,15000,12500,false
+GRC-0175,8997000001750,Saus Sambal Maju Jaya 2 L,Maju Jaya,Bumbu & bahan masak,BTL,8,31500,30500,29000,25000,false
+GRC-0176,8997000001767,Saus Sambal Pilihan Kita 135 ml,Pilihan Kita,Bumbu & bahan masak,BTL,15,2500,2500,2500,2000,false
+GRC-0177,8997000001774,Saus Sambal Pilihan Kita 275 ml,Pilihan Kita,Bumbu & bahan masak,BTL,22,5000,5000,5000,4000,false
+GRC-0178,8997000001781,Saus Sambal Pilihan Kita 500 ml,Pilihan Kita,Bumbu & bahan masak,BTL,29,8500,8500,8000,7000,false
+GRC-0179,8997000001798,Saus Sambal Pilihan Kita 1 L,Pilihan Kita,Bumbu & bahan masak,BTL,10,17000,16500,16000,13500,false
+GRC-0180,8997000001804,Saus Sambal Pilihan Kita 2 L,Pilihan Kita,Bumbu & bahan masak,BTL,17,33500,32500,31000,26500,false
+GRC-0181,8997000001811,Mi Instan Goreng Nusantara Original,Nusantara,Makanan instan,PACK,24,3500,3500,3500,3000,false
+GRC-0182,8997000001828,Mi Instan Goreng Nusantara Pedas,Nusantara,Makanan instan,PACK,5,4000,4000,4000,3500,false
+GRC-0183,8997000001835,Mi Instan Goreng Nusantara Ayam Bawang,Nusantara,Makanan instan,PACK,12,4000,4000,4000,3500,false
+GRC-0184,8997000001842,Mi Instan Goreng Nusantara Rendang,Nusantara,Makanan instan,PACK,19,4000,4000,4000,3500,false
+GRC-0185,8997000001859,Mi Instan Goreng Nusantara Sambal Matah,Nusantara,Makanan instan,PACK,26,4000,4000,4000,3500,false
+GRC-0186,8997000001866,Mi Instan Goreng Sejahtera Original,Sejahtera,Makanan instan,PACK,7,4000,4000,4000,3500,false
+GRC-0187,8997000001873,Mi Instan Goreng Sejahtera Pedas,Sejahtera,Makanan instan,PACK,14,4000,4000,4000,3500,false
+GRC-0188,8997000001880,Mi Instan Goreng Sejahtera Ayam Bawang,Sejahtera,Makanan instan,PACK,21,4000,4000,4000,3500,false
+GRC-0189,8997000001897,Mi Instan Goreng Sejahtera Rendang,Sejahtera,Makanan instan,PACK,28,4500,4500,4500,4000,false
+GRC-0190,8997000001903,Mi Instan Goreng Sejahtera Sambal Matah,Sejahtera,Makanan instan,PACK,9,4500,4500,4500,4000,false
+GRC-0191,8997000001910,Mi Instan Goreng Maju Jaya Original,Maju Jaya,Makanan instan,PACK,16,4000,4000,4000,3500,false
+GRC-0192,8997000001927,Mi Instan Goreng Maju Jaya Pedas,Maju Jaya,Makanan instan,PACK,23,4500,4500,4500,4000,false
+GRC-0193,8997000001934,Mi Instan Goreng Maju Jaya Ayam Bawang,Maju Jaya,Makanan instan,PACK,30,4500,4500,4500,4000,false
+GRC-0194,8997000001941,Mi Instan Goreng Maju Jaya Rendang,Maju Jaya,Makanan instan,PACK,11,4500,4500,4500,4000,false
+GRC-0195,8997000001958,Mi Instan Goreng Maju Jaya Sambal Matah,Maju Jaya,Makanan instan,PACK,18,4500,4500,4500,4000,false
+GRC-0196,8997000001965,Mi Instan Goreng Pilihan Kita Original,Pilihan Kita,Makanan instan,PACK,25,4500,4500,4500,4000,false
+GRC-0197,8997000001972,Mi Instan Goreng Pilihan Kita Pedas,Pilihan Kita,Makanan instan,PACK,6,4500,4500,4500,4000,false
+GRC-0198,8997000001989,Mi Instan Goreng Pilihan Kita Ayam Bawang,Pilihan Kita,Makanan instan,PACK,13,4500,4500,4500,4000,false
+GRC-0199,8997000001996,Mi Instan Goreng Pilihan Kita Rendang,Pilihan Kita,Makanan instan,PACK,20,5000,5000,5000,4000,false
+GRC-0200,8997000002009,Mi Instan Goreng Pilihan Kita Sambal Matah,Pilihan Kita,Makanan instan,PACK,27,5000,5000,5000,4000,false
+GRC-0201,8997000002016,Mi Instan Kuah Nusantara Ayam Bawang,Nusantara,Makanan instan,PACK,8,3500,3500,3500,3000,false
+GRC-0202,8997000002023,Mi Instan Kuah Nusantara Soto,Nusantara,Makanan instan,PACK,15,4000,4000,4000,3500,false
+GRC-0203,8997000002030,Mi Instan Kuah Nusantara Kari Ayam,Nusantara,Makanan instan,PACK,22,4000,4000,4000,3500,false
+GRC-0204,8997000002047,Mi Instan Kuah Nusantara Bakso,Nusantara,Makanan instan,PACK,29,4000,4000,4000,3500,false
+GRC-0205,8997000002054,Mi Instan Kuah Nusantara Seblak,Nusantara,Makanan instan,PACK,10,4000,4000,4000,3500,false
+GRC-0206,8997000002061,Mi Instan Kuah Sejahtera Ayam Bawang,Sejahtera,Makanan instan,PACK,17,4000,4000,4000,3500,false
+GRC-0207,8997000002078,Mi Instan Kuah Sejahtera Soto,Sejahtera,Makanan instan,PACK,24,4000,4000,4000,3500,false
+GRC-0208,8997000002085,Mi Instan Kuah Sejahtera Kari Ayam,Sejahtera,Makanan instan,PACK,5,4500,4500,4500,4000,false
+GRC-0209,8997000002092,Mi Instan Kuah Sejahtera Bakso,Sejahtera,Makanan instan,PACK,12,4000,4000,4000,3500,false
+GRC-0210,8997000002108,Mi Instan Kuah Sejahtera Seblak,Sejahtera,Makanan instan,PACK,19,4500,4500,4500,4000,false
+GRC-0211,8997000002115,Mi Instan Kuah Maju Jaya Ayam Bawang,Maju Jaya,Makanan instan,PACK,26,4000,4000,4000,3500,false
+GRC-0212,8997000002122,Mi Instan Kuah Maju Jaya Soto,Maju Jaya,Makanan instan,PACK,7,4500,4500,4500,4000,false
+GRC-0213,8997000002139,Mi Instan Kuah Maju Jaya Kari Ayam,Maju Jaya,Makanan instan,PACK,14,4500,4500,4500,4000,false
+GRC-0214,8997000002146,Mi Instan Kuah Maju Jaya Bakso,Maju Jaya,Makanan instan,PACK,21,4500,4500,4500,4000,false
+GRC-0215,8997000002153,Mi Instan Kuah Maju Jaya Seblak,Maju Jaya,Makanan instan,PACK,28,4500,4500,4500,4000,false
+GRC-0216,8997000002160,Mi Instan Kuah Pilihan Kita Ayam Bawang,Pilihan Kita,Makanan instan,PACK,9,4500,4500,4500,4000,false
+GRC-0217,8997000002177,Mi Instan Kuah Pilihan Kita Soto,Pilihan Kita,Makanan instan,PACK,16,4500,4500,4500,4000,false
+GRC-0218,8997000002184,Mi Instan Kuah Pilihan Kita Kari Ayam,Pilihan Kita,Makanan instan,PACK,23,5000,5000,5000,4000,false
+GRC-0219,8997000002191,Mi Instan Kuah Pilihan Kita Bakso,Pilihan Kita,Makanan instan,PACK,30,4500,4500,4500,4000,false
+GRC-0220,8997000002207,Mi Instan Kuah Pilihan Kita Seblak,Pilihan Kita,Makanan instan,PACK,11,5000,5000,5000,4000,false
+GRC-0221,8997000002214,Bihun Kering Nusantara 60 g,Nusantara,Makanan instan,PACK,18,4000,4000,4000,3500,false
+GRC-0222,8997000002221,Bihun Kering Nusantara 100 g,Nusantara,Makanan instan,PACK,25,6500,6500,6000,5500,false
+GRC-0223,8997000002238,Bihun Kering Nusantara 150 g,Nusantara,Makanan instan,PACK,6,10000,10000,9500,8000,false
+GRC-0224,8997000002245,Bihun Kering Nusantara 250 g,Nusantara,Makanan instan,PACK,13,16500,16000,15500,13000,false
+GRC-0225,8997000002252,Bihun Kering Nusantara 500 g,Nusantara,Makanan instan,PACK,20,32500,31500,30000,25500,false
+GRC-0226,8997000002269,Bihun Kering Sejahtera 60 g,Sejahtera,Makanan instan,PACK,27,4500,4500,4500,4000,false
+GRC-0227,8997000002276,Bihun Kering Sejahtera 100 g,Sejahtera,Makanan instan,PACK,8,7000,7000,6500,5500,false
+GRC-0228,8997000002283,Bihun Kering Sejahtera 150 g,Sejahtera,Makanan instan,PACK,15,10500,10500,10000,8500,false
+GRC-0229,8997000002290,Bihun Kering Sejahtera 250 g,Sejahtera,Makanan instan,PACK,22,17500,17000,16500,14000,false
+GRC-0230,8997000002306,Bihun Kering Sejahtera 500 g,Sejahtera,Makanan instan,PACK,29,34500,33500,32000,27000,false
+GRC-0231,8997000002313,Bihun Kering Maju Jaya 60 g,Maju Jaya,Makanan instan,PACK,10,4500,4500,4500,4000,false
+GRC-0232,8997000002320,Bihun Kering Maju Jaya 100 g,Maju Jaya,Makanan instan,PACK,17,7500,7500,7000,6000,false
+GRC-0233,8997000002337,Bihun Kering Maju Jaya 150 g,Maju Jaya,Makanan instan,PACK,24,11000,11000,10500,9000,false
+GRC-0234,8997000002344,Bihun Kering Maju Jaya 250 g,Maju Jaya,Makanan instan,PACK,5,18500,18000,17500,14500,false
+GRC-0235,8997000002351,Bihun Kering Maju Jaya 500 g,Maju Jaya,Makanan instan,PACK,12,36500,35500,34000,28500,false
+GRC-0236,8997000002368,Bihun Kering Pilihan Kita 60 g,Pilihan Kita,Makanan instan,PACK,19,5000,5000,5000,4000,false
+GRC-0237,8997000002375,Bihun Kering Pilihan Kita 100 g,Pilihan Kita,Makanan instan,PACK,26,8000,8000,7500,6500,false
+GRC-0238,8997000002382,Bihun Kering Pilihan Kita 150 g,Pilihan Kita,Makanan instan,PACK,7,12000,12000,11500,9500,false
+GRC-0239,8997000002399,Bihun Kering Pilihan Kita 250 g,Pilihan Kita,Makanan instan,PACK,14,19500,19000,18000,15500,false
+GRC-0240,8997000002405,Bihun Kering Pilihan Kita 500 g,Pilihan Kita,Makanan instan,PACK,21,38500,37000,35500,30500,false
+GRC-0241,8997000002412,Rokok Kretek Klasik 12 batang,Kretek Jaya,Rokok,PACK,20,21000,20500,20000,17500,false
+GRC-0242,8997000002429,Rokok Kretek Klasik 16 batang,Kretek Jaya,Rokok,PACK,18,27000,26500,25500,22500,false
+GRC-0243,8997000002436,Rokok Kretek Klasik 20 batang,Kretek Jaya,Rokok,PACK,16,33000,32000,31000,27000,false
+GRC-0244,8997000002443,Rokok Filter Mild 12 batang,Nusantara Mild,Rokok,PACK,20,24000,23500,22500,19500,false
+GRC-0245,8997000002450,Rokok Filter Mild 16 batang,Nusantara Mild,Rokok,PACK,18,30000,29000,28000,24500,false
+GRC-0246,8997000002467,Rokok Filter Mild 20 batang,Nusantara Mild,Rokok,PACK,16,37000,36000,34500,30000,false
+GRC-0247,8997000002474,Rokok Kretek Merah 12 batang,Prima Kretek,Rokok,PACK,22,20000,19500,19000,16500,false
+GRC-0248,8997000002481,Rokok Kretek Merah 16 batang,Prima Kretek,Rokok,PACK,20,26000,25000,24500,21500,false
+GRC-0249,8997000002498,Rokok Kretek Merah 20 batang,Prima Kretek,Rokok,PACK,18,32000,31000,30000,26000,false
+GRC-0250,8997000002504,Rokok Filter Biru 12 batang,Prima Filter,Rokok,PACK,22,23000,22500,21500,19000,false
+GRC-0251,8997000002511,Rokok Filter Biru 16 batang,Prima Filter,Rokok,PACK,20,29000,28000,27000,23500,false
+GRC-0252,8997000002528,Rokok Filter Biru 20 batang,Prima Filter,Rokok,PACK,18,35500,34500,33000,29000,false
+GRC-0253,8997000002535,Rokok Kretek Cokelat 10 batang,Ladang Kretek,Rokok,PACK,24,17500,17000,16500,14500,false
+GRC-0254,8997000002542,Rokok Kretek Cokelat 12 batang,Ladang Kretek,Rokok,PACK,22,20500,20000,19500,17000,false
+GRC-0255,8997000002559,Rokok Kretek Cokelat 16 batang,Ladang Kretek,Rokok,PACK,20,26500,25500,25000,22000,false
+GRC-0256,8997000002566,Rokok Filter Emas 12 batang,Lintas Emas,Rokok,PACK,22,25000,24500,23500,20500,false
+GRC-0257,8997000002573,Rokok Filter Emas 16 batang,Lintas Emas,Rokok,PACK,20,31500,30500,29500,25500,false
+GRC-0258,8997000002580,Rokok Filter Emas 20 batang,Lintas Emas,Rokok,PACK,18,39000,38000,36500,32000,false
+GRC-0259,8997000002597,Rokok Kretek Ekonomis 12 batang,Harian,Rokok,PACK,26,16000,15500,15000,13000,false
+GRC-0260,8997000002603,Rokok Kretek Ekonomis 16 batang,Harian,Rokok,PACK,24,20500,20000,19500,17000,false
+GRC-0261,8997000002610,Popok Bayi Perekat NB isi 12,Bayi Ceria,Produk bayi,PACK,10,26000,25000,24000,20500,false
+GRC-0262,8997000002627,Popok Bayi Perekat S isi 20,Bayi Ceria,Produk bayi,PACK,10,42000,40500,39000,33500,false
+GRC-0263,8997000002634,Popok Bayi Perekat M isi 18,Bayi Ceria,Produk bayi,PACK,10,44000,42500,41000,35000,false
+GRC-0264,8997000002641,Popok Bayi Perekat L isi 16,Bayi Ceria,Produk bayi,PACK,10,45500,44000,42500,36500,false
+GRC-0265,8997000002658,Popok Bayi Celana M isi 18,Langkah Kecil,Produk bayi,PACK,10,49000,47500,45500,39000,false
+GRC-0266,8997000002665,Popok Bayi Celana L isi 16,Langkah Kecil,Produk bayi,PACK,10,50000,48500,46500,40000,false
+GRC-0267,8997000002672,Popok Bayi Celana XL isi 14,Langkah Kecil,Produk bayi,PACK,10,51000,49500,47500,41000,false
+GRC-0268,8997000002689,Tisu Basah Bayi isi 50,Lembut Kecil,Produk bayi,PACK,16,17000,16500,15500,13000,false
+GRC-0269,8997000002696,Tisu Basah Bayi isi 80,Lembut Kecil,Produk bayi,PACK,14,24500,23500,22500,19000,false
+GRC-0270,8997000002702,Sabun Mandi Bayi 100 ml,Bayi Sehat,Produk bayi,BTL,12,14000,13500,13000,10500,false
+GRC-0271,8997000002719,Sabun Mandi Bayi 200 ml,Bayi Sehat,Produk bayi,BTL,10,24500,23500,22500,18500,false
+GRC-0272,8997000002726,Sampo Bayi 100 ml,Bayi Sehat,Produk bayi,BTL,12,15000,14500,13500,11000,false
+GRC-0273,8997000002733,Sampo Bayi 200 ml,Bayi Sehat,Produk bayi,BTL,10,26000,25000,24000,19500,false
+GRC-0274,8997000002740,Minyak Telon Bayi 60 ml,Hangat Kecil,Produk bayi,BTL,12,18000,17500,16500,14000,false
+GRC-0275,8997000002757,Minyak Telon Bayi 100 ml,Hangat Kecil,Produk bayi,BTL,10,28000,27000,26000,22000,false
+GRC-0276,8997000002764,Bedak Bayi 100 gram,Lembut Kecil,Produk bayi,BTL,12,15500,15000,14000,11500,false
+GRC-0277,8997000002771,Kapas Bayi isi 50,Bayi Ceria,Produk bayi,PACK,16,9000,8500,8000,6500,false
+GRC-0278,8997000002788,Cotton Bud Bayi isi 100,Bayi Ceria,Produk bayi,BOX,16,11000,10500,10000,8000,false
+GRC-0279,8997000002795,Botol Susu Bayi 120 ml,Teman Kecil,Produk bayi,PCS,8,22000,21000,20000,16500,false
+GRC-0280,8997000002801,Botol Susu Bayi 240 ml,Teman Kecil,Produk bayi,PCS,8,28000,27000,25500,21500,false
+GRC-0281,8997000002818,Susu Kental Manis Nusantara 190 g,Nusantara,Minuman,CAN,22,6500,6500,6000,5500,false
+GRC-0282,8997000002825,Susu Kental Manis Nusantara 370 g,Nusantara,Minuman,CAN,29,13000,12500,12000,10500,false
+GRC-0283,8997000002832,Susu Kental Manis Nusantara 500 g,Nusantara,Minuman,CAN,10,18000,17500,17000,14500,false
+GRC-0284,8997000002849,Susu Kental Manis Nusantara 1 kg,Nusantara,Minuman,CAN,17,35500,34500,33000,28000,false
+GRC-0285,8997000002856,Susu Kental Manis Nusantara 2 kg,Nusantara,Minuman,CAN,24,70500,68000,65000,55000,false
+GRC-0286,8997000002863,Susu Kental Manis Sejahtera 190 g,Sejahtera,Minuman,CAN,5,7000,7000,6500,5500,false
+GRC-0287,8997000002870,Susu Kental Manis Sejahtera 370 g,Sejahtera,Minuman,CAN,12,14000,13500,13000,11000,false
+GRC-0288,8997000002887,Susu Kental Manis Sejahtera 500 g,Sejahtera,Minuman,CAN,19,19000,18500,17500,15000,false
+GRC-0289,8997000002894,Susu Kental Manis Sejahtera 1 kg,Sejahtera,Minuman,CAN,26,37500,36000,34500,29500,false
+GRC-0290,8997000002900,Susu Kental Manis Sejahtera 2 kg,Sejahtera,Minuman,CAN,7,74500,72000,69000,58500,false
+GRC-0291,8997000002917,Susu Kental Manis Maju Jaya 190 g,Maju Jaya,Minuman,CAN,14,7500,7500,7000,6000,false
+GRC-0292,8997000002924,Susu Kental Manis Maju Jaya 370 g,Maju Jaya,Minuman,CAN,21,15000,14500,14000,12000,false
+GRC-0293,8997000002931,Susu Kental Manis Maju Jaya 500 g,Maju Jaya,Minuman,CAN,28,20000,19500,18500,16000,false
+GRC-0294,8997000002948,Susu Kental Manis Maju Jaya 1 kg,Maju Jaya,Minuman,CAN,9,39500,38000,36500,31000,false
+GRC-0295,8997000002955,Susu Kental Manis Maju Jaya 2 kg,Maju Jaya,Minuman,CAN,16,79000,76000,73000,62000,false
+GRC-0296,8997000002962,Susu Kental Manis Pilihan Kita 190 g,Pilihan Kita,Minuman,CAN,23,8000,8000,7500,6500,false
+GRC-0297,8997000002979,Susu Kental Manis Pilihan Kita 370 g,Pilihan Kita,Minuman,CAN,30,15500,15000,14500,12500,false
+GRC-0298,8997000002986,Susu Kental Manis Pilihan Kita 500 g,Pilihan Kita,Minuman,CAN,11,21000,20500,19500,16500,false
+GRC-0299,8997000002993,Susu Kental Manis Pilihan Kita 1 kg,Pilihan Kita,Minuman,CAN,18,41500,40000,38500,32500,false
+GRC-0300,8997000003006,Susu Kental Manis Pilihan Kita 2 kg,Pilihan Kita,Minuman,CAN,25,83000,80000,76500,65000,false
+GRC-0301,8997000003013,Susu UHT Nusantara 125 ml,Nusantara,Minuman,BTL,6,3500,3500,3500,3000,false
+GRC-0302,8997000003020,Susu UHT Nusantara 200 ml,Nusantara,Minuman,BTL,13,6000,6000,6000,5000,false
+GRC-0303,8997000003037,Susu UHT Nusantara 250 ml,Nusantara,Minuman,BTL,20,7000,7000,6500,5500,false
+GRC-0304,8997000003044,Susu UHT Nusantara 500 ml,Nusantara,Minuman,BTL,27,14000,13500,13000,11000,false
+GRC-0305,8997000003051,Susu UHT Nusantara 1 L,Nusantara,Minuman,BTL,8,28000,27000,26000,22000,false
+GRC-0306,8997000003068,Susu UHT Sejahtera 125 ml,Sejahtera,Minuman,BTL,15,4000,4000,4000,3500,false
+GRC-0307,8997000003075,Susu UHT Sejahtera 200 ml,Sejahtera,Minuman,BTL,22,6000,6000,6000,5000,false
+GRC-0308,8997000003082,Susu UHT Sejahtera 250 ml,Sejahtera,Minuman,BTL,29,7500,7500,7000,6000,false
+GRC-0309,8997000003099,Susu UHT Sejahtera 500 ml,Sejahtera,Minuman,BTL,10,15000,14500,14000,12000,false
+GRC-0310,8997000003105,Susu UHT Sejahtera 1 L,Sejahtera,Minuman,BTL,17,30000,29000,28000,23500,false
+GRC-0311,8997000003112,Susu UHT Maju Jaya 125 ml,Maju Jaya,Minuman,BTL,24,4000,4000,4000,3500,false
+GRC-0312,8997000003129,Susu UHT Maju Jaya 200 ml,Maju Jaya,Minuman,BTL,5,6500,6500,6000,5500,false
+GRC-0313,8997000003136,Susu UHT Maju Jaya 250 ml,Maju Jaya,Minuman,BTL,12,8000,8000,7500,6500,false
+GRC-0314,8997000003143,Susu UHT Maju Jaya 500 ml,Maju Jaya,Minuman,BTL,19,16000,15500,15000,12500,false
+GRC-0315,8997000003150,Susu UHT Maju Jaya 1 L,Maju Jaya,Minuman,BTL,26,31500,30500,29000,25000,false
+GRC-0316,8997000003167,Susu UHT Pilihan Kita 125 ml,Pilihan Kita,Minuman,BTL,7,4500,4500,4500,4000,false
+GRC-0317,8997000003174,Susu UHT Pilihan Kita 200 ml,Pilihan Kita,Minuman,BTL,14,7000,7000,6500,5500,false
+GRC-0318,8997000003181,Susu UHT Pilihan Kita 250 ml,Pilihan Kita,Minuman,BTL,21,8500,8500,8000,7000,false
+GRC-0319,8997000003198,Susu UHT Pilihan Kita 500 ml,Pilihan Kita,Minuman,BTL,28,17000,16500,16000,13500,false
+GRC-0320,8997000003204,Susu UHT Pilihan Kita 1 L,Pilihan Kita,Minuman,BTL,9,33500,32500,31000,26500,false
+GRC-0321,8997000003211,Air Mineral Nusantara 220 ml,Nusantara,Minuman,BTL,16,2500,2500,2500,2000,false
+GRC-0322,8997000003228,Air Mineral Nusantara 330 ml,Nusantara,Minuman,BTL,23,3000,3000,3000,2500,false
+GRC-0323,8997000003235,Air Mineral Nusantara 600 ml,Nusantara,Minuman,BTL,30,4000,4000,4000,3500,false
+GRC-0324,8997000003242,Air Mineral Nusantara 1 L,Nusantara,Minuman,BTL,11,6000,6000,6000,5000,false
+GRC-0325,8997000003259,"Air Mineral Nusantara 1,5 L",Nusantara,Minuman,BTL,18,8000,8000,7500,6500,false
+GRC-0326,8997000003266,Air Mineral Sejahtera 220 ml,Sejahtera,Minuman,BTL,25,2500,2500,2500,2000,false
+GRC-0327,8997000003273,Air Mineral Sejahtera 330 ml,Sejahtera,Minuman,BTL,6,3000,3000,3000,2500,false
+GRC-0328,8997000003280,Air Mineral Sejahtera 600 ml,Sejahtera,Minuman,BTL,13,4500,4500,4500,4000,false
+GRC-0329,8997000003297,Air Mineral Sejahtera 1 L,Sejahtera,Minuman,BTL,20,6500,6500,6000,5500,false
+GRC-0330,8997000003303,"Air Mineral Sejahtera 1,5 L",Sejahtera,Minuman,BTL,27,8500,8500,8000,7000,false
+GRC-0331,8997000003310,Air Mineral Maju Jaya 220 ml,Maju Jaya,Minuman,BTL,8,2500,2500,2500,2000,false
+GRC-0332,8997000003327,Air Mineral Maju Jaya 330 ml,Maju Jaya,Minuman,BTL,15,3500,3500,3500,3000,false
+GRC-0333,8997000003334,Air Mineral Maju Jaya 600 ml,Maju Jaya,Minuman,BTL,22,4500,4500,4500,4000,false
+GRC-0334,8997000003341,Air Mineral Maju Jaya 1 L,Maju Jaya,Minuman,BTL,29,7000,7000,6500,5500,false
+GRC-0335,8997000003358,"Air Mineral Maju Jaya 1,5 L",Maju Jaya,Minuman,BTL,10,9000,9000,8500,7500,false
+GRC-0336,8997000003365,Air Mineral Pilihan Kita 220 ml,Pilihan Kita,Minuman,BTL,17,3000,3000,3000,2500,false
+GRC-0337,8997000003372,Air Mineral Pilihan Kita 330 ml,Pilihan Kita,Minuman,BTL,24,3500,3500,3500,3000,false
+GRC-0338,8997000003389,Air Mineral Pilihan Kita 600 ml,Pilihan Kita,Minuman,BTL,5,5000,5000,5000,4000,false
+GRC-0339,8997000003396,Air Mineral Pilihan Kita 1 L,Pilihan Kita,Minuman,BTL,12,7500,7500,7000,6000,false
+GRC-0340,8997000003402,"Air Mineral Pilihan Kita 1,5 L",Pilihan Kita,Minuman,BTL,19,9500,9500,9000,7500,false
+GRC-0341,8997000003419,Minuman Teh Nusantara 250 ml,Nusantara,Minuman,BTL,26,4000,4000,4000,3500,false
+GRC-0342,8997000003426,Minuman Teh Nusantara 350 ml,Nusantara,Minuman,BTL,7,5000,5000,5000,4000,false
+GRC-0343,8997000003433,Minuman Teh Nusantara 500 ml,Nusantara,Minuman,BTL,14,7000,7000,6500,5500,false
+GRC-0344,8997000003440,Minuman Teh Nusantara 1 L,Nusantara,Minuman,BTL,21,11000,11000,10500,9000,false
+GRC-0345,8997000003457,"Minuman Teh Nusantara 1,5 L",Nusantara,Minuman,BTL,28,15500,15000,14500,12500,false
+GRC-0346,8997000003464,Minuman Teh Sejahtera 250 ml,Sejahtera,Minuman,BTL,9,4500,4500,4500,4000,false
+GRC-0347,8997000003471,Minuman Teh Sejahtera 350 ml,Sejahtera,Minuman,BTL,16,5500,5500,5500,4500,false
+GRC-0348,8997000003488,Minuman Teh Sejahtera 500 ml,Sejahtera,Minuman,BTL,23,7000,7000,6500,5500,false
+GRC-0349,8997000003495,Minuman Teh Sejahtera 1 L,Sejahtera,Minuman,BTL,30,12000,12000,11500,9500,false
+GRC-0350,8997000003501,"Minuman Teh Sejahtera 1,5 L",Sejahtera,Minuman,BTL,11,16500,16000,15500,13000,false
+GRC-0351,8997000003518,Minuman Teh Maju Jaya 250 ml,Maju Jaya,Minuman,BTL,18,4500,4500,4500,4000,false
+GRC-0352,8997000003525,Minuman Teh Maju Jaya 350 ml,Maju Jaya,Minuman,BTL,25,6000,6000,6000,5000,false
+GRC-0353,8997000003532,Minuman Teh Maju Jaya 500 ml,Maju Jaya,Minuman,BTL,6,7500,7500,7000,6000,false
+GRC-0354,8997000003549,Minuman Teh Maju Jaya 1 L,Maju Jaya,Minuman,BTL,13,12500,12000,11500,10000,false
+GRC-0355,8997000003556,"Minuman Teh Maju Jaya 1,5 L",Maju Jaya,Minuman,BTL,20,17500,17000,16500,14000,false
+GRC-0356,8997000003563,Minuman Teh Pilihan Kita 250 ml,Pilihan Kita,Minuman,BTL,27,5000,5000,5000,4000,false
+GRC-0357,8997000003570,Minuman Teh Pilihan Kita 350 ml,Pilihan Kita,Minuman,BTL,8,6000,6000,6000,5000,false
+GRC-0358,8997000003587,Minuman Teh Pilihan Kita 500 ml,Pilihan Kita,Minuman,BTL,15,8000,8000,7500,6500,false
+GRC-0359,8997000003594,Minuman Teh Pilihan Kita 1 L,Pilihan Kita,Minuman,BTL,22,13000,12500,12000,10500,false
+GRC-0360,8997000003600,"Minuman Teh Pilihan Kita 1,5 L",Pilihan Kita,Minuman,BTL,29,18500,18000,17500,14500,false
+GRC-0361,8997000003617,Biskuit Nusantara 50 g,Nusantara,Makanan ringan,PACK,10,4500,4500,4500,4000,false
+GRC-0362,8997000003624,Biskuit Nusantara 100 g,Nusantara,Makanan ringan,PACK,17,9000,9000,8500,7500,false
+GRC-0363,8997000003631,Biskuit Nusantara 150 g,Nusantara,Makanan ringan,PACK,24,13500,13000,12500,11000,false
+GRC-0364,8997000003648,Biskuit Nusantara 250 g,Nusantara,Makanan ringan,PACK,5,22500,22000,21000,18000,false
+GRC-0365,8997000003655,Biskuit Nusantara 500 g,Nusantara,Makanan ringan,PACK,12,45000,43500,41500,35500,false
+GRC-0366,8997000003662,Biskuit Sejahtera 50 g,Sejahtera,Makanan ringan,PACK,19,5000,5000,5000,4000,false
+GRC-0367,8997000003679,Biskuit Sejahtera 100 g,Sejahtera,Makanan ringan,PACK,26,10000,10000,9500,8000,false
+GRC-0368,8997000003686,Biskuit Sejahtera 150 g,Sejahtera,Makanan ringan,PACK,7,14500,14000,13500,11500,false
+GRC-0369,8997000003693,Biskuit Sejahtera 250 g,Sejahtera,Makanan ringan,PACK,14,24000,23500,22500,19000,false
+GRC-0370,8997000003709,Biskuit Sejahtera 500 g,Sejahtera,Makanan ringan,PACK,21,48000,46500,44500,37500,false
+GRC-0371,8997000003716,Biskuit Maju Jaya 50 g,Maju Jaya,Makanan ringan,PACK,28,5500,5500,5500,4500,false
+GRC-0372,8997000003723,Biskuit Maju Jaya 100 g,Maju Jaya,Makanan ringan,PACK,9,10500,10500,10000,8500,false
+GRC-0373,8997000003730,Biskuit Maju Jaya 150 g,Maju Jaya,Makanan ringan,PACK,16,15500,15000,14500,12500,false
+GRC-0374,8997000003747,Biskuit Maju Jaya 250 g,Maju Jaya,Makanan ringan,PACK,23,25500,24500,23500,20000,false
+GRC-0375,8997000003754,Biskuit Maju Jaya 500 g,Maju Jaya,Makanan ringan,PACK,30,50500,48500,46500,39500,false
+GRC-0376,8997000003761,Biskuit Pilihan Kita 50 g,Pilihan Kita,Makanan ringan,PACK,11,5500,5500,5500,4500,false
+GRC-0377,8997000003778,Biskuit Pilihan Kita 100 g,Pilihan Kita,Makanan ringan,PACK,18,11000,11000,10500,9000,false
+GRC-0378,8997000003785,Biskuit Pilihan Kita 150 g,Pilihan Kita,Makanan ringan,PACK,25,16000,15500,15000,12500,false
+GRC-0379,8997000003792,Biskuit Pilihan Kita 250 g,Pilihan Kita,Makanan ringan,PACK,6,27000,26000,25000,21500,false
+GRC-0380,8997000003808,Biskuit Pilihan Kita 500 g,Pilihan Kita,Makanan ringan,PACK,13,53500,51500,49500,42000,false
+GRC-0381,8997000003815,Wafer Nusantara 40 g,Nusantara,Makanan ringan,PACK,20,4000,4000,4000,3500,false
+GRC-0382,8997000003822,Wafer Nusantara 80 g,Nusantara,Makanan ringan,PACK,27,8000,8000,7500,6500,false
+GRC-0383,8997000003839,Wafer Nusantara 120 g,Nusantara,Makanan ringan,PACK,8,12000,12000,11500,9500,false
+GRC-0384,8997000003846,Wafer Nusantara 240 g,Nusantara,Makanan ringan,PACK,15,24000,23500,22500,19000,false
+GRC-0385,8997000003853,Wafer Nusantara 480 g,Nusantara,Makanan ringan,PACK,22,48000,46500,44500,37500,false
+GRC-0386,8997000003860,Wafer Sejahtera 40 g,Sejahtera,Makanan ringan,PACK,29,4500,4500,4500,4000,false
+GRC-0387,8997000003877,Wafer Sejahtera 80 g,Sejahtera,Makanan ringan,PACK,10,8500,8500,8000,7000,false
+GRC-0388,8997000003884,Wafer Sejahtera 120 g,Sejahtera,Makanan ringan,PACK,17,13000,12500,12000,10500,false
+GRC-0389,8997000003891,Wafer Sejahtera 240 g,Sejahtera,Makanan ringan,PACK,24,25500,24500,23500,20000,false
+GRC-0390,8997000003907,Wafer Sejahtera 480 g,Sejahtera,Makanan ringan,PACK,5,51000,49000,47000,40000,false
+GRC-0391,8997000003914,Wafer Maju Jaya 40 g,Maju Jaya,Makanan ringan,PACK,12,4500,4500,4500,4000,false
+GRC-0392,8997000003921,Wafer Maju Jaya 80 g,Maju Jaya,Makanan ringan,PACK,19,9000,9000,8500,7500,false
+GRC-0393,8997000003938,Wafer Maju Jaya 120 g,Maju Jaya,Makanan ringan,PACK,26,13500,13000,12500,11000,false
+GRC-0394,8997000003945,Wafer Maju Jaya 240 g,Maju Jaya,Makanan ringan,PACK,7,27000,26000,25000,21500,false
+GRC-0395,8997000003952,Wafer Maju Jaya 480 g,Maju Jaya,Makanan ringan,PACK,14,54000,52000,50000,42500,false
+GRC-0396,8997000003969,Wafer Pilihan Kita 40 g,Pilihan Kita,Makanan ringan,PACK,21,5000,5000,5000,4000,false
+GRC-0397,8997000003976,Wafer Pilihan Kita 80 g,Pilihan Kita,Makanan ringan,PACK,28,9500,9500,9000,7500,false
+GRC-0398,8997000003983,Wafer Pilihan Kita 120 g,Pilihan Kita,Makanan ringan,PACK,9,14500,14000,13500,11500,false
+GRC-0399,8997000003990,Wafer Pilihan Kita 240 g,Pilihan Kita,Makanan ringan,PACK,16,28500,27500,26500,22500,false
+GRC-0400,8997000004003,Wafer Pilihan Kita 480 g,Pilihan Kita,Makanan ringan,PACK,23,57000,55000,52500,44500,false
+GRC-0401,8997000004010,Keripik Kentang Nusantara 40 g,Nusantara,Makanan ringan,PACK,30,4000,4000,4000,3500,false
+GRC-0402,8997000004027,Keripik Kentang Nusantara 75 g,Nusantara,Makanan ringan,PACK,11,7500,7500,7000,6000,false
+GRC-0403,8997000004034,Keripik Kentang Nusantara 120 g,Nusantara,Makanan ringan,PACK,18,12000,12000,11500,9500,false
+GRC-0404,8997000004041,Keripik Kentang Nusantara 250 g,Nusantara,Makanan ringan,PACK,25,25000,24000,23000,19500,false
+GRC-0405,8997000004058,Keripik Kentang Nusantara 500 g,Nusantara,Makanan ringan,PACK,6,50000,48000,46000,39000,false
+GRC-0406,8997000004065,Keripik Kentang Sejahtera 40 g,Sejahtera,Makanan ringan,PACK,13,4500,4500,4500,4000,false
+GRC-0407,8997000004072,Keripik Kentang Sejahtera 75 g,Sejahtera,Makanan ringan,PACK,20,8000,8000,7500,6500,false
+GRC-0408,8997000004089,Keripik Kentang Sejahtera 120 g,Sejahtera,Makanan ringan,PACK,27,13000,12500,12000,10500,false
+GRC-0409,8997000004096,Keripik Kentang Sejahtera 250 g,Sejahtera,Makanan ringan,PACK,8,26500,25500,24500,21000,false
+GRC-0410,8997000004102,Keripik Kentang Sejahtera 500 g,Sejahtera,Makanan ringan,PACK,15,53000,51000,49000,41500,false
+GRC-0411,8997000004119,Keripik Kentang Maju Jaya 40 g,Maju Jaya,Makanan ringan,PACK,22,4500,4500,4500,4000,false
+GRC-0412,8997000004126,Keripik Kentang Maju Jaya 75 g,Maju Jaya,Makanan ringan,PACK,29,8500,8500,8000,7000,false
+GRC-0413,8997000004133,Keripik Kentang Maju Jaya 120 g,Maju Jaya,Makanan ringan,PACK,10,13500,13000,12500,11000,false
+GRC-0414,8997000004140,Keripik Kentang Maju Jaya 250 g,Maju Jaya,Makanan ringan,PACK,17,28500,27500,26500,22500,false
+GRC-0415,8997000004157,Keripik Kentang Maju Jaya 500 g,Maju Jaya,Makanan ringan,PACK,24,56500,54500,52000,44500,false
+GRC-0416,8997000004164,Keripik Kentang Pilihan Kita 40 g,Pilihan Kita,Makanan ringan,PACK,5,5000,5000,5000,4000,false
+GRC-0417,8997000004171,Keripik Kentang Pilihan Kita 75 g,Pilihan Kita,Makanan ringan,PACK,12,9000,9000,8500,7500,false
+GRC-0418,8997000004188,Keripik Kentang Pilihan Kita 120 g,Pilihan Kita,Makanan ringan,PACK,19,14500,14000,13500,11500,false
+GRC-0419,8997000004195,Keripik Kentang Pilihan Kita 250 g,Pilihan Kita,Makanan ringan,PACK,26,29500,28500,27500,23500,false
+GRC-0420,8997000004201,Keripik Kentang Pilihan Kita 500 g,Pilihan Kita,Makanan ringan,PACK,7,59000,57000,54500,46500,false
+GRC-0421,8997000004218,Sabun Mandi Nusantara 60 g,Nusantara,Perawatan diri,PCS,14,4000,4000,4000,3500,false
+GRC-0422,8997000004225,Sabun Mandi Nusantara 80 g,Nusantara,Perawatan diri,PCS,21,5500,5500,5500,4500,false
+GRC-0423,8997000004232,Sabun Mandi Nusantara 100 g,Nusantara,Perawatan diri,PCS,28,6500,6500,6000,5500,false
+GRC-0424,8997000004249,Sabun Mandi Nusantara 125 g,Nusantara,Perawatan diri,PCS,9,8500,8500,8000,7000,false
+GRC-0425,8997000004256,Sabun Mandi Nusantara 250 g,Nusantara,Perawatan diri,PCS,16,16500,16000,15500,13000,false
+GRC-0426,8997000004263,Sabun Mandi Sejahtera 60 g,Sejahtera,Perawatan diri,PCS,23,4500,4500,4500,4000,false
+GRC-0427,8997000004270,Sabun Mandi Sejahtera 80 g,Sejahtera,Perawatan diri,PCS,30,6000,6000,6000,5000,false
+GRC-0428,8997000004287,Sabun Mandi Sejahtera 100 g,Sejahtera,Perawatan diri,PCS,11,7000,7000,6500,5500,false
+GRC-0429,8997000004294,Sabun Mandi Sejahtera 125 g,Sejahtera,Perawatan diri,PCS,18,9000,9000,8500,7500,false
+GRC-0430,8997000004300,Sabun Mandi Sejahtera 250 g,Sejahtera,Perawatan diri,PCS,25,17500,17000,16500,14000,false
+GRC-0431,8997000004317,Sabun Mandi Maju Jaya 60 g,Maju Jaya,Perawatan diri,PCS,6,4500,4500,4500,4000,false
+GRC-0432,8997000004324,Sabun Mandi Maju Jaya 80 g,Maju Jaya,Perawatan diri,PCS,13,6000,6000,6000,5000,false
+GRC-0433,8997000004331,Sabun Mandi Maju Jaya 100 g,Maju Jaya,Perawatan diri,PCS,20,7500,7500,7000,6000,false
+GRC-0434,8997000004348,Sabun Mandi Maju Jaya 125 g,Maju Jaya,Perawatan diri,PCS,27,9500,9500,9000,7500,false
+GRC-0435,8997000004355,Sabun Mandi Maju Jaya 250 g,Maju Jaya,Perawatan diri,PCS,8,18500,18000,17500,14500,false
+GRC-0436,8997000004362,Sabun Mandi Pilihan Kita 60 g,Pilihan Kita,Perawatan diri,PCS,15,5000,5000,5000,4000,false
+GRC-0437,8997000004379,Sabun Mandi Pilihan Kita 80 g,Pilihan Kita,Perawatan diri,PCS,22,6500,6500,6000,5500,false
+GRC-0438,8997000004386,Sabun Mandi Pilihan Kita 100 g,Pilihan Kita,Perawatan diri,PCS,29,8000,8000,7500,6500,false
+GRC-0439,8997000004393,Sabun Mandi Pilihan Kita 125 g,Pilihan Kita,Perawatan diri,PCS,10,10000,10000,9500,8000,false
+GRC-0440,8997000004409,Sabun Mandi Pilihan Kita 250 g,Pilihan Kita,Perawatan diri,PCS,17,19500,19000,18000,15500,false
+GRC-0441,8997000004416,Deterjen Bubuk Nusantara 250 g,Nusantara,Perawatan rumah,PACK,24,3000,3000,3000,2500,false
+GRC-0442,8997000004423,Deterjen Bubuk Nusantara 500 g,Nusantara,Perawatan rumah,PACK,5,6000,6000,6000,5000,false
+GRC-0443,8997000004430,Deterjen Bubuk Nusantara 800 g,Nusantara,Perawatan rumah,PACK,12,10000,10000,9500,8000,false
+GRC-0444,8997000004447,"Deterjen Bubuk Nusantara 1,8 kg",Nusantara,Perawatan rumah,PACK,19,22000,21500,20500,17500,false
+GRC-0445,8997000004454,Deterjen Bubuk Nusantara 3 kg,Nusantara,Perawatan rumah,PACK,26,36000,35000,33500,28500,false
+GRC-0446,8997000004461,Deterjen Bubuk Sejahtera 250 g,Sejahtera,Perawatan rumah,PACK,7,3500,3500,3500,3000,false
+GRC-0447,8997000004478,Deterjen Bubuk Sejahtera 500 g,Sejahtera,Perawatan rumah,PACK,14,6500,6500,6000,5500,false
+GRC-0448,8997000004485,Deterjen Bubuk Sejahtera 800 g,Sejahtera,Perawatan rumah,PACK,21,10500,10500,10000,8500,false
+GRC-0449,8997000004492,"Deterjen Bubuk Sejahtera 1,8 kg",Sejahtera,Perawatan rumah,PACK,28,23000,22500,21500,18000,false
+GRC-0450,8997000004508,Deterjen Bubuk Sejahtera 3 kg,Sejahtera,Perawatan rumah,PACK,9,38500,37000,35500,30500,false
+GRC-0451,8997000004515,Deterjen Bubuk Maju Jaya 250 g,Maju Jaya,Perawatan rumah,PACK,16,3500,3500,3500,3000,false
+GRC-0452,8997000004522,Deterjen Bubuk Maju Jaya 500 g,Maju Jaya,Perawatan rumah,PACK,23,7000,7000,6500,5500,false
+GRC-0453,8997000004539,Deterjen Bubuk Maju Jaya 800 g,Maju Jaya,Perawatan rumah,PACK,30,11000,11000,10500,9000,false
+GRC-0454,8997000004546,"Deterjen Bubuk Maju Jaya 1,8 kg",Maju Jaya,Perawatan rumah,PACK,11,24500,24000,23000,19500,false
+GRC-0455,8997000004553,Deterjen Bubuk Maju Jaya 3 kg,Maju Jaya,Perawatan rumah,PACK,18,40500,39000,37500,32000,false
+GRC-0456,8997000004560,Deterjen Bubuk Pilihan Kita 250 g,Pilihan Kita,Perawatan rumah,PACK,25,4000,4000,4000,3500,false
+GRC-0457,8997000004577,Deterjen Bubuk Pilihan Kita 500 g,Pilihan Kita,Perawatan rumah,PACK,6,7500,7500,7000,6000,false
+GRC-0458,8997000004584,Deterjen Bubuk Pilihan Kita 800 g,Pilihan Kita,Perawatan rumah,PACK,13,11500,11500,11000,9000,false
+GRC-0459,8997000004591,"Deterjen Bubuk Pilihan Kita 1,8 kg",Pilihan Kita,Perawatan rumah,PACK,20,25500,24500,23500,20000,false
+GRC-0460,8997000004607,Deterjen Bubuk Pilihan Kita 3 kg,Pilihan Kita,Perawatan rumah,PACK,27,42500,41000,39500,33500,false
+GRC-0461,8997000004614,Pasta Gigi Nusantara 25 g,Nusantara,Perawatan diri,PCS,8,2500,2500,2500,2000,false
+GRC-0462,8997000004621,Pasta Gigi Nusantara 75 g,Nusantara,Perawatan diri,PCS,15,7500,7500,7000,6000,false
+GRC-0463,8997000004638,Pasta Gigi Nusantara 120 g,Nusantara,Perawatan diri,PCS,22,12000,12000,11500,9500,false
+GRC-0464,8997000004645,Pasta Gigi Nusantara 190 g,Nusantara,Perawatan diri,PCS,29,19000,18500,17500,15000,false
+GRC-0465,8997000004652,Pasta Gigi Nusantara 250 g,Nusantara,Perawatan diri,PCS,10,25000,24000,23000,19500,false
+GRC-0466,8997000004669,Pasta Gigi Sejahtera 25 g,Sejahtera,Perawatan diri,PCS,17,3000,3000,3000,2500,false
+GRC-0467,8997000004676,Pasta Gigi Sejahtera 75 g,Sejahtera,Perawatan diri,PCS,24,8000,8000,7500,6500,false
+GRC-0468,8997000004683,Pasta Gigi Sejahtera 120 g,Sejahtera,Perawatan diri,PCS,5,13000,12500,12000,10500,false
+GRC-0469,8997000004690,Pasta Gigi Sejahtera 190 g,Sejahtera,Perawatan diri,PCS,12,20500,20000,19000,16000,false
+GRC-0470,8997000004706,Pasta Gigi Sejahtera 250 g,Sejahtera,Perawatan diri,PCS,19,26500,25500,24500,21000,false
+GRC-0471,8997000004713,Pasta Gigi Maju Jaya 25 g,Maju Jaya,Perawatan diri,PCS,26,3000,3000,3000,2500,false
+GRC-0472,8997000004720,Pasta Gigi Maju Jaya 75 g,Maju Jaya,Perawatan diri,PCS,7,8500,8500,8000,7000,false
+GRC-0473,8997000004737,Pasta Gigi Maju Jaya 120 g,Maju Jaya,Perawatan diri,PCS,14,13500,13000,12500,11000,false
+GRC-0474,8997000004744,Pasta Gigi Maju Jaya 190 g,Maju Jaya,Perawatan diri,PCS,21,21500,21000,20000,17000,false
+GRC-0475,8997000004751,Pasta Gigi Maju Jaya 250 g,Maju Jaya,Perawatan diri,PCS,28,28500,27500,26500,22500,false
+GRC-0476,8997000004768,Pasta Gigi Pilihan Kita 25 g,Pilihan Kita,Perawatan diri,PCS,9,3000,3000,3000,2500,false
+GRC-0477,8997000004775,Pasta Gigi Pilihan Kita 75 g,Pilihan Kita,Perawatan diri,PCS,16,9000,9000,8500,7500,false
+GRC-0478,8997000004782,Pasta Gigi Pilihan Kita 120 g,Pilihan Kita,Perawatan diri,PCS,23,14500,14000,13500,11500,false
+GRC-0479,8997000004799,Pasta Gigi Pilihan Kita 190 g,Pilihan Kita,Perawatan diri,PCS,30,22500,22000,21000,18000,false
+GRC-0480,8997000004805,Pasta Gigi Pilihan Kita 250 g,Pilihan Kita,Perawatan diri,PCS,11,29500,28500,27500,23500,false
+GRC-0481,8997000004812,Tisu Wajah Nusantara 50 lembar,Nusantara,Produk rumah tangga,PACK,18,5000,5000,5000,4000,false
+GRC-0482,8997000004829,Tisu Wajah Nusantara 100 lembar,Nusantara,Produk rumah tangga,PACK,25,10000,10000,9500,8000,false
+GRC-0483,8997000004836,Tisu Wajah Nusantara 150 lembar,Nusantara,Produk rumah tangga,PACK,6,15000,14500,14000,12000,false
+GRC-0484,8997000004843,Tisu Wajah Nusantara 250 lembar,Nusantara,Produk rumah tangga,PACK,13,25000,24000,23000,19500,false
+GRC-0485,8997000004850,Tisu Wajah Nusantara 500 lembar,Nusantara,Produk rumah tangga,PACK,20,50000,48000,46000,39000,false
+GRC-0486,8997000004867,Tisu Wajah Sejahtera 50 lembar,Sejahtera,Produk rumah tangga,PACK,27,5500,5500,5500,4500,false
+GRC-0487,8997000004874,Tisu Wajah Sejahtera 100 lembar,Sejahtera,Produk rumah tangga,PACK,8,11000,11000,10500,9000,false
+GRC-0488,8997000004881,Tisu Wajah Sejahtera 150 lembar,Sejahtera,Produk rumah tangga,PACK,15,16000,15500,15000,12500,false
+GRC-0489,8997000004898,Tisu Wajah Sejahtera 250 lembar,Sejahtera,Produk rumah tangga,PACK,22,26500,25500,24500,21000,false
+GRC-0490,8997000004904,Tisu Wajah Sejahtera 500 lembar,Sejahtera,Produk rumah tangga,PACK,29,53000,51000,49000,41500,false
+GRC-0491,8997000004911,Tisu Wajah Maju Jaya 50 lembar,Maju Jaya,Produk rumah tangga,PACK,10,6000,6000,6000,5000,false
+GRC-0492,8997000004928,Tisu Wajah Maju Jaya 100 lembar,Maju Jaya,Produk rumah tangga,PACK,17,11500,11500,11000,9000,false
+GRC-0493,8997000004935,Tisu Wajah Maju Jaya 150 lembar,Maju Jaya,Produk rumah tangga,PACK,24,17000,16500,16000,13500,false
+GRC-0494,8997000004942,Tisu Wajah Maju Jaya 250 lembar,Maju Jaya,Produk rumah tangga,PACK,5,28500,27500,26500,22500,false
+GRC-0495,8997000004959,Tisu Wajah Maju Jaya 500 lembar,Maju Jaya,Produk rumah tangga,PACK,12,56500,54500,52000,44500,false
+GRC-0496,8997000004966,Tisu Wajah Pilihan Kita 50 lembar,Pilihan Kita,Produk rumah tangga,PACK,19,6000,6000,6000,5000,false
+GRC-0497,8997000004973,Tisu Wajah Pilihan Kita 100 lembar,Pilihan Kita,Produk rumah tangga,PACK,26,12000,12000,11500,9500,false
+GRC-0498,8997000004980,Tisu Wajah Pilihan Kita 150 lembar,Pilihan Kita,Produk rumah tangga,PACK,7,18000,17500,17000,14500,false
+GRC-0499,8997000004997,Tisu Wajah Pilihan Kita 250 lembar,Pilihan Kita,Produk rumah tangga,PACK,14,29500,28500,27500,23500,false
+GRC-0500,8997000005000,Tisu Wajah Pilihan Kita 500 lembar,Pilihan Kita,Produk rumah tangga,PACK,21,59000,57000,54500,46500,false

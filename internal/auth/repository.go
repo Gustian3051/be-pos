@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/pos/backend/internal/business"
 )
 
 type Repository struct{ db *pgxpool.Pool }
@@ -93,15 +95,20 @@ func (r *Repository) RecordLoginFailure(ctx context.Context, userID string) {
 	_, _ = r.db.Exec(ctx, `UPDATE users SET failed_login_count=failed_login_count+1,locked_until=CASE WHEN failed_login_count+1>=5 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1`, userID)
 }
 
-func (r *Repository) RegisterStoreOwner(ctx context.Context, storeName, username, fullName, passwordHash string) (User, error) {
+func (r *Repository) RegisterStoreOwner(ctx context.Context, storeName, businessType, username, fullName, passwordHash string) (User, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return User{}, err
 	}
 	defer tx.Rollback(ctx)
 
+	profile, ok := business.ProfileFor(businessType)
+	if !ok {
+		return User{}, errors.New("invalid business type")
+	}
+
 	var storeID string
-	if err = tx.QueryRow(ctx, `INSERT INTO stores(name) VALUES($1) RETURNING id`, storeName).Scan(&storeID); err != nil {
+	if err = tx.QueryRow(ctx, `INSERT INTO stores(name,business_type) VALUES($1,$2) RETURNING id`, storeName, profile.Type).Scan(&storeID); err != nil {
 		return User{}, err
 	}
 
@@ -113,13 +120,16 @@ func (r *Repository) RegisterStoreOwner(ctx context.Context, storeName, username
 		return User{}, err
 	}
 
-	if _, err = tx.Exec(ctx, `INSERT INTO units(store_id,code,name,allows_fraction) VALUES
-		($1,'PCS','Pcs',false),
-		($1,'PACK','Pak',false),
-		($1,'BOX','Dus',false),
-		($1,'KG','Kilogram',true),
-		($1,'L','Liter',true)`, storeID); err != nil {
-		return User{}, err
+	for _, category := range profile.Categories {
+		if _, err = tx.Exec(ctx, `INSERT INTO categories(store_id,name) VALUES($1,$2) ON CONFLICT(store_id,name) DO NOTHING`, storeID, category); err != nil {
+			return User{}, err
+		}
+	}
+
+	for _, unit := range profile.Units {
+		if _, err = tx.Exec(ctx, `INSERT INTO units(store_id,code,name,allows_fraction) VALUES($1,$2,$3,$4) ON CONFLICT(store_id,code) DO NOTHING`, storeID, unit.Code, unit.Name, unit.AllowsFraction); err != nil {
+			return User{}, err
+		}
 	}
 
 	var roleID string

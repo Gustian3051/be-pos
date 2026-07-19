@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/pos/backend/internal/business"
 	"github.com/pos/backend/internal/platform/audit"
 	"github.com/pos/backend/internal/platform/httpx"
 )
@@ -45,14 +46,16 @@ func (h *Handler) Register(c *gin.Context) {
 	}
 
 	h.audit.Write(c, user.StoreID, user.ID, "", "auth.register", "user", user.ID, nil, map[string]any{
-		"user":       user,
-		"store_name": in.StoreName,
+		"user":          user,
+		"store_name":    in.StoreName,
+		"business_type": in.BusinessType,
 	}, "", c.GetString("request_id"))
 	httpx.Created(c, user)
 }
 
 func normalizeAndValidateRegisterInput(in *RegisterInput) map[string]string {
 	in.StoreName = strings.TrimSpace(in.StoreName)
+	in.BusinessType = business.NormalizeType(in.BusinessType)
 	in.Username = strings.TrimSpace(in.Username)
 	in.FullName = strings.TrimSpace(in.FullName)
 
@@ -62,6 +65,9 @@ func normalizeAndValidateRegisterInput(in *RegisterInput) map[string]string {
 	}
 	if len(in.StoreName) > 150 {
 		fields["store_name"] = "nama toko maksimal 150 karakter"
+	}
+	if !business.IsValidType(in.BusinessType) {
+		fields["business_type"] = "jenis usaha wajib dipilih dari daftar yang tersedia"
 	}
 	if len(in.Username) < 3 {
 		fields["username"] = "nama pengguna wajib diisi minimal 3 karakter"
@@ -75,10 +81,10 @@ func normalizeAndValidateRegisterInput(in *RegisterInput) map[string]string {
 	if len(in.FullName) > 150 {
 		fields["full_name"] = "nama lengkap maksimal 150 karakter"
 	}
-	if len(in.Password) < 6 {
-		fields["password"] = "kata sandi wajib diisi minimal 6 karakter"
+	if len(in.Password) < 12 {
+		fields["password"] = "kata sandi wajib diisi minimal 12 karakter"
 	}
-	if len(in.Password) > 64 {
+	if len(in.Password) > 128 {
 		fields["password"] = "kata sandi maksimal 128 karakter"
 	}
 	return fields
