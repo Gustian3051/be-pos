@@ -255,15 +255,12 @@ func SeedGroceryProducts(ctx context.Context, db *pgxpool.Pool, store Store, pro
 			minimum_stock_milli,track_batch,status
 		) VALUES($1,$2,$3,$4,$5,$6,$7,'stock',jsonb_build_object('seed_source',$8::text,'seed_version',1),$9,$10,'active')
 		ON CONFLICT(store_id,sku) DO UPDATE SET
+			-- Data operasional (satuan, barcode, stok minimum, batch, status) tetap
+			-- milik toko; seed ulang hanya memperbarui keterangan produk.
 			category_id=EXCLUDED.category_id,
-			base_unit_id=EXCLUDED.base_unit_id,
-			barcode=EXCLUDED.barcode,
 			name=EXCLUDED.name,
 			brand=EXCLUDED.brand,
-			metadata=products.metadata || EXCLUDED.metadata,
-			minimum_stock_milli=EXCLUDED.minimum_stock_milli,
-			track_batch=EXCLUDED.track_batch,
-			status='active'
+			metadata=products.metadata || EXCLUDED.metadata
 		RETURNING id`, store.ID, categoryID, unitID, product.SKU, product.Barcode, product.Name,
 			product.Brand, GrocerySeedSource, product.MinimumStock*1000, product.TrackBatch).Scan(&productID)
 		if err != nil {
@@ -277,25 +274,14 @@ func SeedGroceryProducts(ctx context.Context, db *pgxpool.Pool, store Store, pro
 		}
 		if _, err = tx.Exec(ctx, `INSERT INTO product_costs(product_id,last_cost_per_base_milli,average_cost_per_base_milli)
 			VALUES($1,$2,$2)
-			ON CONFLICT(product_id) DO UPDATE SET
-				last_cost_per_base_milli=EXCLUDED.last_cost_per_base_milli,
-				average_cost_per_base_milli=EXCLUDED.average_cost_per_base_milli,
-				updated_at=now()`, productID, product.PurchasePrice); err != nil {
+			ON CONFLICT(product_id) DO NOTHING`, productID, product.PurchasePrice); err != nil {
 			return Result{}, fmt.Errorf("upsert product cost %s: %w", product.SKU, err)
 		}
 		if _, err = tx.Exec(ctx, `INSERT INTO product_units(
 			store_id,product_id,unit_id,barcode,conversion_factor_milli,sale_price,
 			sale_price_general,sale_price_reseller,sale_price_agent,purchase_price,is_default_sale
 		) VALUES($1,$2,$3,$4,1000,$5,$5,$6,$7,$8,true)
-		ON CONFLICT(product_id,unit_id) DO UPDATE SET
-			barcode=EXCLUDED.barcode,
-			conversion_factor_milli=1000,
-			sale_price=EXCLUDED.sale_price,
-			sale_price_general=EXCLUDED.sale_price_general,
-			sale_price_reseller=EXCLUDED.sale_price_reseller,
-			sale_price_agent=EXCLUDED.sale_price_agent,
-			purchase_price=EXCLUDED.purchase_price,
-			is_default_sale=true`, store.ID, productID, unitID, product.Barcode,
+		ON CONFLICT(product_id,unit_id) DO NOTHING`, store.ID, productID, unitID, product.Barcode,
 			product.SalePriceGeneral, product.SalePriceReseller, product.SalePriceAgent, product.PurchasePrice); err != nil {
 			return Result{}, fmt.Errorf("upsert product unit %s: %w", product.SKU, err)
 		}

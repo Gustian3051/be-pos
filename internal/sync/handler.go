@@ -30,7 +30,7 @@ func (h *Handler) Push(c *gin.Context) {
 			results = append(results, OperationResult{ID: op.ID, DeviceSequence: op.DeviceSequence, Status: "failed", ErrorCode: "forbidden", Message: "anda tidak memiliki izin untuk tindakan ini"})
 			continue
 		}
-		v := h.repo.Process(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), c.GetString("role"), op)
+		v := h.repo.Process(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), c.GetString("role"), c.GetString("request_id"), op)
 		if v.Status != "succeeded" {
 			hasFailure = true
 		}
@@ -54,7 +54,9 @@ func (h *Handler) Pull(c *gin.Context) {
 	if limit > 500 {
 		limit = 500
 	}
-	data, err := h.repo.Pull(c, c.GetString("store_id"), cursor, limit)
+	pullPermissions, _ := c.Get("permissions")
+	permissionList, _ := pullPermissions.([]string)
+	data, err := h.repo.Pull(c, c.GetString("store_id"), cursor, limit, permissionList)
 	if err != nil {
 		if errors.Is(err, ErrInvalidCursor) {
 			httpx.Fail(c, http.StatusUnprocessableEntity, "invalid_cursor", "penanda pembaruan data tidak valid; mulai ulang proses pembaruan")

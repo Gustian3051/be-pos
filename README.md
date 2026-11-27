@@ -41,13 +41,51 @@ Pembuatan produk, satuan/harga awal, dan seluruh bahan resep diproses dalam satu
 
 ```bash
 cp .env.example .env
-# Ganti JWT_SECRET di .env dengan nilai acak minimal 32 karakter.
-docker compose up -d postgres
+# Wajib diisi di .env: JWT_SECRET (acak, minimal 32 karakter), POSTGRES_PASSWORD
+# (sama dengan pada DATABASE_URL), STORAGE_ACCESS_KEY, dan STORAGE_SECRET_KEY.
+docker compose up -d postgres rustfs
 go run ./cmd/migrate
 go run ./cmd/api
 ```
 
-Jika PostgreSQL lokal tidak memakai TLS, pastikan `DATABASE_URL` diakhiri dengan `?sslmode=disable` seperti pada `.env.example`. Setelah memperbarui proyek lama, jalankan migrasi kembali. Migrasi `002_production_indexes.sql` menambahkan indeks pencarian dan indeks transaksi untuk menjaga kinerja saat jumlah produk dan riwayat transaksi bertambah.
+Jika PostgreSQL lokal tidak memakai TLS, pastikan `DATABASE_URL` diakhiri dengan `?sslmode=disable` seperti pada `.env.example`. Seluruh skema ada di `migrations/main.sql`. Selama belum produksi, perubahan skema dilakukan di file itu dan database dibuat ulang (`docker compose down -v`, lalu `up -d postgres` dan `go run ./cmd/migrate`); ini menghapus seluruh data.
+
+Container API berjalan sebagai `production` (Swagger mati). Untuk membuka Swagger lewat compose, isi `COMPOSE_APP_ENV=development` di `.env`.
+
+Skrip shell dijalankan dengan `sh scripts/backup.sh` (bit executable tidak disimpan dari Windows).
+
+Volume PostgreSQL yang sudah ada tetap memakai password lama; ubah lewat `ALTER USER warungkasir PASSWORD '...'` bila perlu. Di belakang reverse proxy, isi `TRUSTED_PROXIES` agar pembatasan login dihitung per klien.
+
+Setelah sebuah toko mencabut perangkat, perangkat baru selain milik owner harus disetujui lewat `POST /api/v1/admin/devices/{id}/approve` (daftar perangkat: `GET /api/v1/sync/devices`). Data sinkronisasi mengikuti izin pengguna, jadi klien harus mengulang Pull tanpa kursor saat pengguna di perangkat berganti. Batasan: identitas perangkat dikirim klien, sehingga kode perangkat aktif milik orang lain tetap bisa dipakai ulang; untuk memutus akses seseorang, nonaktifkan akunnya.
+
+Backup dan restore: `scripts/backup.sh`, lalu `CONFIRM_RESTORE=<nama_database> scripts/restore.sh <file.dump>`.
+
+Test integrasi memakai database khusus uji yang sudah dimigrasi:
+
+```bash
+DATABASE_URL="$TEST_DATABASE_URL" go run ./cmd/migrate
+TEST_DATABASE_URL="$TEST_DATABASE_URL" go test ./internal/integration/
+```
+
+### Pembersihan otomatis
+
+Setiap jam API menghapus kunci idempotensi berumur lebih dari 35 hari, refresh token kedaluwarsa, dan riwayat penghapusan sync berumur lebih dari 180 hari. Perangkat yang tidak sinkron lebih dari 180 hari menerima `invalid_cursor`: klien harus mengosongkan cache lalu Pull tanpa kursor.
+
+### Gambar produk dan logo toko
+
+Disimpan di RustFS dalam bucket privat (dibuat otomatis saat unggahan pertama); konsol: `http://localhost:9001`.
+
+| Endpoint | Izin |
+|---|---|
+| `PUT /api/v1/products/{id}/image` | `product.manage` |
+| `GET /api/v1/products/{id}/image` | semua pengguna toko |
+| `DELETE /api/v1/products/{id}/image` | `product.manage` |
+| `PUT`, `DELETE /api/v1/admin/store/logo` | `store.manage` |
+| `GET /api/v1/admin/store/logo` | semua pengguna toko |
+
+Unggah dengan `multipart/form-data` field `file` (JPEG, PNG, atau WebP, maksimal `MAX_IMAGE_BYTES`). Respons produk, Sync Pull, pengaturan toko, dan struk memuat `image_url`/`logo_url` yang berubah setiap gambar diganti, sehingga aman di-cache. URL tersebut tetap membutuhkan header `Authorization`, jadi frontend mengambilnya dengan `fetch`, bukan langsung `<img src>`.
+
+`scripts/backup.sh` hanya mencadangkan database; cadangkan volume `rustfs_data` secara terpisah. Foto milik produk yang dihapus permanen tidak ikut terhapus dari storage.
 
 Health check:
 
@@ -66,8 +104,8 @@ Klik **Authorize** lalu isi `Bearer <access_token>` untuk mencoba endpoint yang 
 Untuk menghasilkan ulang dokumentasi dari anotasi kode:
 
 ```bash
-go install github.com/swaggo/swag/cmd/swag@v1.16.4
-make swagger
+go install github.com/swaggo/swag/cmd/swag@v1.16.6
+swag init -g cmd/api/main.go -o docs --parseInternal --outputTypes go,json,yaml
 ```
 
 ## Registrasi toko dan pemilik
@@ -86,13 +124,7 @@ curl -X POST http://localhost:8080/api/v1/auth/register \
 
 Paket menyertakan `seeds/grocery_products_500.csv` berisi tepat 500 produk pengujian yang mencakup seluruh kategori awal toko sembako: sembako, bumbu dan bahan masak, makanan instan, minuman, makanan ringan, rokok, perawatan diri, perawatan rumah, produk bayi, dan produk rumah tangga. Seed ini **opsional**, tidak dijalankan saat registrasi, dan tidak membuat stok atau transaksi palsu.
 
-Cara termudah di Windows:
-
-```bat
-seed-grocery-products.bat
-```
-
-Atau jalankan langsung menggunakan nama pengguna akun pemilik:
+Jalankan menggunakan nama pengguna akun pemilik:
 
 ```bash
 go run ./cmd/seed-grocery-products -username owner
@@ -104,7 +136,7 @@ Bila nama pengguna pemilik dipakai pada lebih dari satu toko, gunakan ID toko:
 go run ./cmd/seed-grocery-products -store-id <uuid-toko>
 ```
 
-Perintah aman dijalankan ulang: SKU seed `GRC-0001` sampai `GRC-0500` akan diperbarui, bukan digandakan. Seeder menolak toko selain jenis `grocery` dan menolak menimpa SKU `GRC-*` yang bukan berasal dari seed ini.
+Perintah aman dijalankan ulang: SKU seed `GRC-0001` sampai `GRC-0500` tidak digandakan; harga, HPP, status, dan satuan yang sudah diubah toko dipertahankan. Seeder menolak toko selain jenis `grocery` dan menolak menimpa SKU `GRC-*` yang bukan berasal dari seed ini.
 
 ## Konvensi data
 
@@ -121,7 +153,7 @@ go test ./... -race
 go vet ./...
 ```
 
-GitHub Actions menjalankan format check, vet, test dengan race detector, coverage, dan build pada setiap push/PR.
+GitHub Actions menjalankan pemeriksaan dokumentasi dan format, vet, migrasi dua kali, test (termasuk integrasi database) dengan race detector, build, dan `docker build` pada setiap push/PR.
 
 ## Struktur
 
@@ -145,7 +177,7 @@ internal/business       profil jenis usaha dan data awal
 internal/seed           seeder produk pengujian yang idempoten
 internal/platform       infrastruktur lintas modul
 migrations              skema PostgreSQL
-docs                    OpenAPI dan matriks SRS
+docs                    OpenAPI/Swagger dan laporan audit
 ```
 
 ## Batas backend

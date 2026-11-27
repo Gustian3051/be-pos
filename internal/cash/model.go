@@ -17,10 +17,10 @@ type Shift struct {
 	ClosedAt         *time.Time `json:"closed_at"`
 }
 type OpenInput struct {
-	OpeningAmount int64 `json:"opening_amount" binding:"gte=0"`
+	OpeningAmount *int64 `json:"opening_amount" binding:"required,gte=0"`
 }
 type CloseInput struct {
-	ActualAmount int64  `json:"actual_amount" binding:"gte=0"`
+	ActualAmount *int64 `json:"actual_amount" binding:"required,gte=0"`
 	Notes        string `json:"notes"`
 }
 type MovementInput struct {

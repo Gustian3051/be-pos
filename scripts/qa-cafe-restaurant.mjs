@@ -19,12 +19,27 @@ const marker = `[${runId}]`;
 
 const config = {
   apiBaseUrl: (process.env.QA_BASE_URL || "http://localhost:8080/api/v1").replace(/\/$/, ""),
-  username: process.env.QA_USERNAME || "gustian",
+  username: process.env.QA_USERNAME || "",
   password: process.env.QA_PASSWORD || "",
   reportDir: path.resolve(projectRoot, process.env.QA_REPORT_DIR || "qa-reports"),
   requestTimeoutMs: Number(process.env.QA_REQUEST_TIMEOUT_MS || 30_000),
   closeShift: !["0", "false", "no"].includes(String(process.env.QA_CLOSE_SHIFT || "true").toLowerCase()),
 };
+
+// Skenario ini mengubah jenis usaha toko dan menambah data permanen.
+const targetHost = new URL(config.apiBaseUrl).hostname;
+if (!["localhost", "127.0.0.1", "[::1]"].includes(targetHost) && process.env.QA_ALLOW_REMOTE !== "yes") {
+  console.error(`Ditolak: ${targetHost} bukan mesin lokal. Set QA_ALLOW_REMOTE=yes hanya untuk server uji.`);
+  process.exit(2);
+}
+if ((process.env.APP_ENV || "").toLowerCase() === "production") {
+  console.error("Ditolak: APP_ENV=production.");
+  process.exit(2);
+}
+if (!config.username) {
+  console.error("QA_USERNAME wajib diisi dengan akun pemilik toko uji.");
+  process.exit(2);
+}
 
 if (!config.password) {
   console.error("QA_PASSWORD wajib diisi. Contoh PowerShell: $env:QA_PASSWORD='kata-sandi'; node scripts/qa-cafe-restaurant.mjs");
@@ -224,6 +239,23 @@ function buildMarkdown(value) {
   return lines.join("\n");
 }
 
+// Akun uji tidak boleh tetap aktif setelah skenario selesai atau gagal.
+async function deactivateQaUsers() {
+  if (!client.accessToken) return;
+  try {
+    const users = await findAll("/admin/users", `&q=${encodeURIComponent(compactRun)}`);
+    for (const user of users.filter((item) => item.username?.includes(compactRun.toLowerCase()))) {
+      await client.request(`/admin/users/${user.id}`, {
+        method: "PUT",
+        body: { role_id: user.role_id, full_name: user.full_name, status: "inactive", version: user.version },
+      });
+    }
+  } catch (error) {
+    console.error(`PERINGATAN: akun uji qa_*_${compactRun} gagal dinonaktifkan, nonaktifkan manual: ${error?.message || error}`);
+    process.exitCode = 1;
+  }
+}
+
 async function writeReport() {
   report.finished_at = new Date().toISOString();
   await mkdir(config.reportDir, { recursive: true });
@@ -321,7 +353,8 @@ try {
   });
 
   const accounts = await runStep("Administrasi", "Buat akun kasir dan akun barista sebelum data karyawan", async () => {
-    const password = `QaCafe!${compactRun}Aa1`;
+    // Acak per akun dan per jalan; tidak dapat diturunkan dari username.
+    const password = `Qa!1a${randomBytes(18).toString("base64url")}`;
     const definitions = [
       { key: "cashier", username: `qa_kasir_${compactRun}`.toLowerCase(), full_name: `QA Kasir ${compactRun}` },
       { key: "barista", username: `qa_barista_${compactRun}`.toLowerCase(), full_name: `QA Barista ${compactRun}` },
@@ -1043,6 +1076,7 @@ try {
   if (report.failure.details) console.error(JSON.stringify(report.failure.details, null, 2));
   process.exitCode = 1;
 } finally {
+  await deactivateQaUsers();
   await writeReport();
   console.log(`Ringkasan: ${report.totals.passed} lulus, ${report.totals.failed} gagal.`);
   if (report.persisted_records.sale) console.log(`Transaksi uji: ${report.persisted_records.sale.number} (${money(report.persisted_records.sale.total)})`);

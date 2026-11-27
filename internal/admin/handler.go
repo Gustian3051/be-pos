@@ -59,12 +59,13 @@ func (h *Handler) UpdateUser(c *gin.Context) {
 	if !ok {
 		return
 	}
+	before, _ := h.repo.User(c, c.GetString("store_id"), c.Param("id"))
 	v, e := h.repo.UpdateUser(c, c.GetString("store_id"), c.GetString("user_id"), c.Param("id"), in)
 	if e != nil {
 		handleUserWriteError(c, e)
 		return
 	}
-	h.log(c, "user.update", c.Param("id"), v, "")
+	h.change(c, "user.update", c.Param("id"), before, v, "")
 	httpx.OK(c, v)
 }
 
@@ -103,8 +104,8 @@ func bindUserInput(c *gin.Context) (UserInput, bool) {
 	} else if !usernamePattern.MatchString(input.Username) {
 		fields["username"] = "nama pengguna hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung"
 	}
-	if utf8.RuneCountInString(input.Password) < 12 || utf8.RuneCountInString(input.Password) > 128 {
-		fields["password"] = "kata sandi harus terdiri dari 12 sampai 128 karakter"
+	if utf8.RuneCountInString(input.Password) < 12 || len(input.Password) > 72 {
+		fields["password"] = "kata sandi minimal 12 karakter dan maksimal 72 byte"
 	}
 	if len(fields) > 0 {
 		httpx.Validation(c, fields)
@@ -152,10 +153,10 @@ func validateUserFields(roleID, fullName string) map[string]string {
 
 func (h *Handler) ResetPassword(c *gin.Context) {
 	var in struct {
-		Password string `json:"password" binding:"required,min=12,max=128"`
+		Password string `json:"password" binding:"required,min=12"`
 	}
-	if c.ShouldBindJSON(&in) != nil {
-		httpx.Validation(c, map[string]string{"password": "minimal 12 karakter"})
+	if c.ShouldBindJSON(&in) != nil || len(in.Password) > 72 {
+		httpx.Validation(c, map[string]string{"password": "minimal 12 karakter dan maksimal 72 byte"})
 		return
 	}
 	if e := h.repo.ResetPassword(c, c.GetString("store_id"), c.Param("id"), in.Password); e != nil {
@@ -174,8 +175,13 @@ func (h *Handler) Store(c *gin.Context) {
 	httpx.OK(c, v)
 }
 func (h *Handler) UpdateStore(c *gin.Context) {
-	var in StoreInput
-	if c.ShouldBindJSON(&in) != nil {
+	in, loadErr := h.repo.StoreSettings(c, c.GetString("store_id"))
+	before := in
+	if loadErr != nil {
+		httpx.DatabaseError(c, loadErr)
+		return
+	}
+	if _, err := httpx.BindMerged(c, &in); err != nil {
 		httpx.Validation(c, map[string]string{"body": "konfigurasi toko tidak valid"})
 		return
 	}
@@ -188,7 +194,7 @@ func (h *Handler) UpdateStore(c *gin.Context) {
 		httpx.DatabaseError(c, e)
 		return
 	}
-	h.log(c, "store.update", c.GetString("store_id"), v, "")
+	h.change(c, "store.update", c.GetString("store_id"), before, v, "")
 	httpx.OK(c, v)
 }
 func (h *Handler) RevokeDevice(c *gin.Context) {
@@ -199,14 +205,40 @@ func (h *Handler) RevokeDevice(c *gin.Context) {
 	h.log(c, "device.revoke", c.Param("id"), map[string]string{"status": "revoked"}, "")
 	httpx.NoContent(c)
 }
+func (h *Handler) ApproveDevice(c *gin.Context) {
+	if _, err := uuid.Parse(c.Param("id")); err != nil {
+		httpx.Fail(c, http.StatusNotFound, "not_found", "data tidak ditemukan")
+		return
+	}
+	if e := h.repo.ApproveDevice(c, c.GetString("store_id"), c.Param("id")); e != nil {
+		httpx.DatabaseError(c, e)
+		return
+	}
+	h.log(c, "device.approve", c.Param("id"), map[string]string{"status": "active"}, "")
+	httpx.NoContent(c)
+}
+func (h *Handler) RestoreDevice(c *gin.Context) {
+	if e := h.repo.RestoreDevice(c, c.GetString("store_id"), c.Param("id")); e != nil {
+		httpx.DatabaseError(c, e)
+		return
+	}
+	h.log(c, "device.restore", c.Param("id"), map[string]string{"status": "active"}, "")
+	httpx.NoContent(c)
+}
 func (h *Handler) Audit(c *gin.Context) {
 	page := httpx.Pagination(c)
 	f, t := time.Now().AddDate(0, 0, -30), time.Now().AddDate(0, 0, 1)
-	if v, e := time.Parse(time.RFC3339, c.Query("from")); e == nil {
-		f = v
-	}
-	if v, e := time.Parse(time.RFC3339, c.Query("to")); e == nil {
-		t = v
+	for name, value := range map[string]*time.Time{"from": &f, "to": &t} {
+		raw := c.Query(name)
+		if raw == "" {
+			continue
+		}
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			httpx.Validation(c, map[string]string{name: "gunakan format RFC3339"})
+			return
+		}
+		*value = parsed
 	}
 	v, e := h.repo.Audit(c, c.GetString("store_id"), c.Query("object_type"), f, t, page.Limit+1, page.Offset)
 	if e != nil {
@@ -216,5 +248,9 @@ func (h *Handler) Audit(c *gin.Context) {
 	httpx.OKPage(c, v, page)
 }
 func (h *Handler) log(c *gin.Context, action, id string, after any, reason string) {
-	h.audit.Write(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), action, "administration", id, nil, after, reason, c.GetString("request_id"))
+	h.change(c, action, id, nil, after, reason)
+}
+
+func (h *Handler) change(c *gin.Context, action, id string, before, after any, reason string) {
+	h.audit.Write(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), action, "administration", id, before, after, reason, c.GetString("request_id"))
 }

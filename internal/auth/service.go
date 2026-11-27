@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -15,6 +16,8 @@ var ErrInvalidCredentials = errors.New("invalid credentials")
 var ErrInactive = errors.New("inactive account")
 var ErrLocked = errors.New("account temporarily locked")
 var ErrUsernameTaken = errors.New("username already used")
+var ErrDeviceRevoked = errors.New("device revoked")
+var ErrDevicePending = errors.New("device awaiting approval")
 
 type Service struct {
 	repo       *Repository
@@ -28,21 +31,29 @@ func NewService(repo *Repository, tokens *TokenManager, refreshTTL time.Duration
 
 func (s *Service) Login(ctx context.Context, input LoginInput) (TokenResponse, string, error) {
 	user, err := s.repo.FindUserByUsername(ctx, strings.TrimSpace(input.Username))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TokenResponse{}, "", ErrInvalidCredentials
+	}
 	if err != nil {
+		return TokenResponse{}, "", err
+	}
+	locked := user.LockedUntil != nil && user.LockedUntil.After(time.Now())
+	// Kata sandi diperiksa lebih dulu: status akun hanya diberitahukan kepada
+	// yang mengetahuinya.
+	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(input.Password)) != nil {
+		if !locked && user.Status == "active" {
+			s.repo.RecordLoginFailure(ctx, user.ID)
+		}
 		return TokenResponse{}, "", ErrInvalidCredentials
 	}
 	if user.Status != "active" {
 		return TokenResponse{}, "", ErrInactive
 	}
-	if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
+	if locked {
 		return TokenResponse{}, "", ErrLocked
 	}
-	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(input.Password)) != nil {
-		s.repo.RecordLoginFailure(ctx, user.ID)
-		return TokenResponse{}, "", ErrInvalidCredentials
-	}
 	fp := sha256.Sum256([]byte(input.DeviceFingerprint))
-	deviceID, err := s.repo.RegisterDevice(ctx, user.StoreID, input.DeviceCode, input.DeviceName, hex.EncodeToString(fp[:]))
+	deviceID, err := s.repo.RegisterDevice(ctx, user.StoreID, input.DeviceCode, input.DeviceName, hex.EncodeToString(fp[:]), user.RoleCode == "owner")
 	if err != nil {
 		return TokenResponse{}, "", err
 	}

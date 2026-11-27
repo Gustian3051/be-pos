@@ -22,10 +22,14 @@ func Register(r *gin.Engine, cfg config.Config, db *pgxpool.Pool, auditLog *audi
 	handler := NewHandler(service, repo, auditLog)
 	limiter := platformmw.NewRateLimiter(cfg.LoginRateLimit, cfg.LoginRateWindow)
 	public := r.Group("/api/v1/auth")
-	public.POST("/register", handler.Register)
-	public.POST("/bootstrap", handler.Register)
+	// Pendaftaran dan penyegaran token dibatasi terpisah dari login. Penyegaran
+	// lebih longgar karena banyak kasir bisa berbagi satu IP.
+	registerLimit := platformmw.NewRateLimiter(cfg.LoginRateLimit, cfg.LoginRateWindow).Middleware()
+	refreshLimit := platformmw.NewRateLimiter(cfg.LoginRateLimit*6, cfg.LoginRateWindow).Middleware()
+	public.POST("/register", registerLimit, handler.Register)
+	public.POST("/bootstrap", registerLimit, handler.Register)
 	public.POST("/login", limiter.Middleware(), handler.Login)
-	public.POST("/refresh", handler.Refresh)
+	public.POST("/refresh", refreshLimit, handler.Refresh)
 	public.POST("/logout", handler.Logout)
 	protected := r.Group("/api/v1")
 	protected.Use(RequireAuth(tokens))

@@ -1,18 +1,46 @@
 param(
     [string]$BaseUrl = "",
-    [string]$Username = "gustian",
+    [string]$Username = $env:QA_USERNAME,
     [string]$Password = $env:QA_PASSWORD,
     [string]$DatabaseUrl = $env:QA_DATABASE_URL,
     [switch]$SkipMigrate,
     [switch]$UseRunningApi,
     [switch]$KeepApiRunning,
     [switch]$KeepShiftOpen,
-    [switch]$SkipDirectDatabaseCheck
+    [switch]$SkipDirectDatabaseCheck,
+    [switch]$AllowRemote
 )
 
 $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
+
+if ([string]::IsNullOrWhiteSpace($Username)) {
+    throw "Isi -Username (atau QA_USERNAME) dengan akun pemilik toko uji."
+}
+
+# Pengaman: migrasi dan data uji tidak boleh mengenai database nyata.
+function Get-QaSetting([string]$Name) {
+    $value = [Environment]::GetEnvironmentVariable($Name)
+    if ([string]::IsNullOrWhiteSpace($value) -and (Test-Path ".env")) {
+        $line = Get-Content ".env" | Where-Object { $_ -match "^\s*$Name\s*=" } | Select-Object -Last 1
+        if ($line) { $value = ($line -split "=", 2)[1].Trim().Trim('"').Trim("'") }
+    }
+    return $value
+}
+if ((Get-QaSetting "APP_ENV") -eq "production") {
+    throw "Ditolak: APP_ENV=production."
+}
+$targetDatabase = if ($DatabaseUrl) { $DatabaseUrl } else { Get-QaSetting "DATABASE_URL" }
+$targets = @($targetDatabase, $BaseUrl) | Where-Object { $_ }
+foreach ($target in $targets) {
+    $targetHost = ([Uri]$target).Host
+    if (@("localhost", "127.0.0.1", "::1", "[::1]") -notcontains $targetHost -and -not $AllowRemote) {
+        throw "Ditolak: $targetHost bukan mesin lokal. Pakai -AllowRemote hanya untuk server uji."
+    }
+}
+if (-not $targetDatabase) { throw "DATABASE_URL tidak ditemukan." }
+if ($AllowRemote) { $env:QA_ALLOW_REMOTE = "yes" }
 
 if ([string]::IsNullOrWhiteSpace($Password)) {
     $SecurePassword = Read-Host "Masukkan kata sandi akun $Username" -AsSecureString

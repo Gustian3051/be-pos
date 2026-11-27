@@ -1,2602 +1,3913 @@
 {
-  "swagger": "2.0",
-  "info": {
-    "title": "WarungKasir Backend API",
-    "version": "1.0.0",
-    "description": "API POS multi-usaha untuk toko sembako, kafe/restoran, apotek, toko bangunan, toko mebel, serta bengkel dan sparepart. Nilai uang adalah integer Rupiah dan kuantitas memakai skala per seribu."
-  },
-  "host": "localhost:8080",
-  "basePath": "/api/v1",
-  "schemes": [
-    "http",
-    "https"
-  ],
-  "consumes": [
-    "application/json"
-  ],
-  "produces": [
-    "application/json"
-  ],
-  "securityDefinitions": {
-    "BearerAuth": {
-      "type": "apiKey",
-      "name": "Authorization",
-      "in": "header",
-      "description": "Bearer access token. Contoh: Bearer eyJhbGci..."
-    }
-  },
-  "security": [
-    {
-      "BearerAuth": []
-    }
-  ],
-  "tags": [
-    {
-      "name": "Auth"
+    "schemes": [
+        "http",
+        "https"
+    ],
+    "swagger": "2.0",
+    "info": {
+        "description": "API POS offline-first untuk sembako, kafe/restoran, apotek, dan toko bangunan. Mendukung karyawan, gaji, serta HPP rata-rata tertimbang dan resep.",
+        "title": "WarungKasir Backend API",
+        "contact": {},
+        "version": "2.0.0"
     },
-    {
-      "name": "Catalog"
-    },
-    {
-      "name": "Inventory"
-    },
-    {
-      "name": "Sales"
-    },
-    {
-      "name": "Customer Debt"
-    },
-    {
-      "name": "Purchasing"
-    },
-    {
-      "name": "Cash"
-    },
-    {
-      "name": "Reports"
-    },
-    {
-      "name": "Sync"
-    },
-    {
-      "name": "Administration"
-    },
-    {
-      "name": "Employees & Payroll"
-    }
-  ],
-  "paths": {
-    "/auth/register": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Mendaftarkan toko dan akun pemilik baru",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
+    "basePath": "/api/v1",
+    "paths": {
+        "/admin/audit-logs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Audit log append-only",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
             }
-          },
-          "409": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
         },
-        "security": [],
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/RegisterRequest"
+        "/admin/devices/{id}/approve": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Setujui komputer kasir yang menunggu persetujuan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
             }
-          }
-        ]
-      }
-    },
-    "/auth/login": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Masuk menggunakan username dan password",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "401": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
         },
-        "security": [],
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/LoginRequest"
+        "/admin/devices/{id}/restore": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Pulihkan komputer kasir yang dicabut",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
             }
-          }
-        ]
-      }
-    },
-    "/auth/refresh": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Rotasi refresh token",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
         },
-        "security": [],
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
+        "/admin/devices/{id}/revoke": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Cabut perangkat dan seluruh refresh token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
             }
-          }
-        ]
-      }
-    },
-    "/auth/logout": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Mencabut refresh token",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "204": {
-            "description": "Berhasil"
-          }
         },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
+        "/admin/roles": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Daftar role dan permission",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
             }
-          }
-        ]
-      }
-    },
-    "/auth/offline-grant": {
-      "post": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Membuat grant login lokal yang terbatas waktu",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/me": {
-      "get": {
-        "tags": [
-          "Auth"
-        ],
-        "summary": "Profil pengguna aktif",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/categories": {
-      "get": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Daftar kategori",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Tambah kategori",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
         },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/categories/{id}": {
-      "put": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Ubah kategori dengan optimistic version",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/units": {
-      "get": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Daftar satuan",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Tambah satuan",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/products": {
-      "get": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Cari produk berdasarkan nama SKU atau barcode",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Tambah produk",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/products/{id}": {
-      "get": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Detail produk dan multi-satuan",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      },
-      "put": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Ubah/nonaktifkan produk",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Hapus produk baru yang belum memiliki riwayat khusus pemilik",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "204": {
-            "description": "Berhasil"
-          },
-          "409": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      }
-    },
-    "/products/{id}/units": {
-      "post": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Tambah konversi satuan dan harga",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/product-units/{unit_id}/price-rules": {
-      "get": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Riwayat aturan harga",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "unit_id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Catalog"
-        ],
-        "summary": "Tambah harga grosir atau harga efektif",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "unit_id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/inventory/balances": {
-      "get": {
-        "tags": [
-          "Inventory"
-        ],
-        "summary": "Saldo dan stok minimum",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/inventory/products/{product_id}/card": {
-      "get": {
-        "tags": [
-          "Inventory"
-        ],
-        "summary": "Kartu stok append-only",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "product_id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      }
-    },
-    "/inventory/adjustments": {
-      "post": {
-        "tags": [
-          "Inventory"
-        ],
-        "summary": "Penyesuaian rusak hilang atau pemakaian pribadi",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "409": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/inventory/opnames": {
-      "post": {
-        "tags": [
-          "Inventory"
-        ],
-        "summary": "Membuat stok opname",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/inventory/opnames/{id}/confirm": {
-      "post": {
-        "tags": [
-          "Inventory"
-        ],
-        "summary": "Konfirmasi dan bentuk mutasi selisih",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      }
-    },
-    "/sales": {
-      "get": {
-        "tags": [
-          "Sales"
-        ],
-        "summary": "Cari transaksi",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Sales"
-        ],
-        "summary": "Transaksi penjualan atomik dan idempoten",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "409": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "422": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/sales/{id}": {
-      "get": {
-        "tags": [
-          "Sales"
-        ],
-        "summary": "Detail transaksi item dan pembayaran",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      }
-    },
-    "/sales/{id}/receipt": {
-      "get": {
-        "tags": [
-          "Sales"
-        ],
-        "summary": "Payload struk digital atau ESC/POS",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      }
-    },
-    "/sales/{id}/returns": {
-      "post": {
-        "tags": [
-          "Sales"
-        ],
-        "summary": "Retur parsial tanpa menghapus transaksi asal",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/sales/{id}/void": {
-      "post": {
-        "tags": [
-          "Sales"
-        ],
-        "summary": "Void penuh dengan reversal stok dan pembayaran",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/customers": {
-      "get": {
-        "tags": [
-          "Customer Debt"
-        ],
-        "summary": "Daftar pelanggan",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Customer Debt"
-        ],
-        "summary": "Tambah pelanggan",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/customers/{id}": {
-      "put": {
-        "tags": [
-          "Customer Debt"
-        ],
-        "summary": "Ubah pelanggan batas utang atau blokir",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/receivables": {
-      "get": {
-        "tags": [
-          "Customer Debt"
-        ],
-        "summary": "Piutang dan filter jatuh tempo",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/receivables/{id}/payments": {
-      "post": {
-        "tags": [
-          "Customer Debt"
-        ],
-        "summary": "Pembayaran utang sebagian atau penuh",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/receivables/{id}/reminder": {
-      "get": {
-        "tags": [
-          "Customer Debt"
-        ],
-        "summary": "Payload pengingat WhatsApp yang harus dikonfirmasi manual",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      }
-    },
-    "/suppliers": {
-      "get": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Daftar pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Tambah pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/suppliers/{id}": {
-      "put": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Ubah pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/purchases": {
-      "get": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Daftar pembelian",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Catat pembelian dengan pembayaran penuh atau sebagian",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/purchases/suggestions": {
-      "get": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Saran pemesanan berdasarkan stok minimum",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/purchases/{id}/receive": {
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Terima barang tambah stok batch dan HPP",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/purchases/{id}/returns": {
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Retur pembelian dan koreksi kewajiban",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/payables": {
-      "get": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Daftar hutang pemasok dari pembelian atau pencatatan manual",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Catat hutang pemasok secara manual",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "422": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/payables/{id}/payments": {
-      "get": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Riwayat cicilan hutang pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Bayar cicilan hutang pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "409": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/supplier-receivables": {
-      "get": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Daftar piutang kepada pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Catat piutang pemasok secara manual",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "422": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/supplier-receivables/{id}/payments": {
-      "get": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Riwayat penerimaan cicilan piutang pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Terima cicilan piutang pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "409": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/supplier-debts/summary": {
-      "get": {
-        "tags": [
-          "Purchasing"
-        ],
-        "summary": "Ringkasan hutang dan piutang pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/shifts/current": {
-      "get": {
-        "tags": [
-          "Cash"
-        ],
-        "summary": "Sif aktif perangkat",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/shifts": {
-      "post": {
-        "tags": [
-          "Cash"
-        ],
-        "summary": "Buka sif",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/shifts/{id}/close": {
-      "post": {
-        "tags": [
-          "Cash"
-        ],
-        "summary": "Tutup sif dan rekonsiliasi kas",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/cash-movements": {
-      "post": {
-        "tags": [
-          "Cash"
-        ],
-        "summary": "Kas masuk keluar modal owner draw atau koreksi",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/reports/sales-summary": {
-      "get": {
-        "tags": [
-          "Reports"
-        ],
-        "summary": "Omzet HPP dan estimasi laba kotor",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/reports/products": {
-      "get": {
-        "tags": [
-          "Reports"
-        ],
-        "summary": "Produk terlaris atau lambat bergerak",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/reports/inventory": {
-      "get": {
-        "tags": [
-          "Reports"
-        ],
-        "summary": "Stok mutasi dan nilai persediaan",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/reports/receivables": {
-      "get": {
-        "tags": [
-          "Reports"
-        ],
-        "summary": "Ringkasan piutang",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/reports/payables": {
-      "get": {
-        "tags": [
-          "Reports"
-        ],
-        "summary": "Ringkasan utang pemasok",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/reports/export/{type}": {
-      "get": {
-        "tags": [
-          "Reports"
-        ],
-        "summary": "Ekspor CSV sesuai filter periode",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "File CSV"
-          }
-        },
-        "parameters": [
-          {
-            "name": "type",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "enum": [
-              "sales",
-              "products",
-              "inventory",
-              "receivables",
-              "payables"
-            ]
-          }
-        ]
-      }
-    },
-    "/sync/push": {
-      "post": {
-        "tags": [
-          "Sync"
-        ],
-        "summary": "Push batch operasi idempoten",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "207": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/sync/pull": {
-      "get": {
-        "tags": [
-          "Sync"
-        ],
-        "summary": "Pull master data berdasarkan cursor",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/sync/devices": {
-      "get": {
-        "tags": [
-          "Sync"
-        ],
-        "summary": "Kesehatan sinkronisasi perangkat",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/admin/roles": {
-      "get": {
-        "tags": [
-          "Administration"
-        ],
-        "summary": "Daftar role dan permission",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/admin/users": {
-      "get": {
-        "tags": [
-          "Administration"
-        ],
-        "summary": "Daftar pengguna",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Administration"
-        ],
-        "summary": "Buat akun pengguna pada toko aktif",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/admin/users/{id}": {
-      "put": {
-        "tags": [
-          "Administration"
-        ],
-        "summary": "Ubah role atau status pengguna",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/admin/users/{id}/reset-password": {
-      "post": {
-        "tags": [
-          "Administration"
-        ],
-        "summary": "Reset password",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "204": {
-            "description": "Berhasil"
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/admin/store": {
-      "get": {
-        "tags": [
-          "Administration"
-        ],
-        "summary": "Konfigurasi toko",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Administration"
-        ],
-        "summary": "Ubah konfigurasi terversi",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/admin/devices/{id}/revoke": {
-      "post": {
-        "tags": [
-          "Administration"
-        ],
-        "summary": "Cabut perangkat dan seluruh refresh token",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "204": {
-            "description": "Berhasil"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      }
-    },
-    "/admin/audit-logs": {
-      "get": {
-        "tags": [
-          "Administration"
-        ],
-        "summary": "Audit log append-only",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      }
-    },
-    "/employees": {
-      "get": {
-        "tags": [
-          "Employees & Payroll"
-        ],
-        "summary": "Daftar karyawan khusus pemilik",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Employees & Payroll"
-        ],
-        "summary": "Hubungkan akun dan buat kode karyawan otomatis",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "409": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/employees/{id}": {
-      "put": {
-        "tags": [
-          "Employees & Payroll"
-        ],
-        "summary": "Ubah akun terkait status dan sistem gaji karyawan",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/employees/{id}/salaries": {
-      "get": {
-        "tags": [
-          "Employees & Payroll"
-        ],
-        "summary": "Riwayat pembayaran gaji karyawan",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "200": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "Employees & Payroll"
-        ],
-        "summary": "Catat pembayaran gaji bulanan harian atau per jam",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "201": {
-            "description": "Berhasil",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          },
-          "409": {
-            "description": "Gagal",
-            "schema": {
-              "$ref": "#/definitions/Envelope"
-            }
-          }
-        },
-        "consumes": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "request",
-            "in": "body",
-            "required": true,
-            "description": "Payload JSON sesuai endpoint",
-            "schema": {
-              "$ref": "#/definitions/GenericRequest"
-            }
-          }
-        ]
-      }
-    },
-    "/employees/{id}/salaries/{salary_id}": {
-      "delete": {
-        "tags": [
-          "Employees & Payroll"
-        ],
-        "summary": "Hapus catatan pembayaran gaji yang salah",
-        "produces": [
-          "application/json"
-        ],
-        "responses": {
-          "204": {
-            "description": "Berhasil"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          {
-            "name": "salary_id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        ]
-      }
-    }
-  },
-  "definitions": {
-    "APIError": {
-      "type": "object",
-      "properties": {
-        "code": {
-          "type": "string"
-        },
-        "message": {
-          "type": "string"
-        },
-        "details": {
-          "type": "object",
-          "additionalProperties": true
-        }
-      }
-    },
-    "Envelope": {
-      "type": "object",
-      "properties": {
-        "data": {},
-        "error": {
-          "type": "object",
-          "properties": {
-            "code": {
-              "type": "string"
+        "/admin/store": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Konfigurasi toko",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
             },
-            "message": {
-              "type": "string"
-            },
-            "fields": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "string"
-              }
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Ubah konfigurasi terversi",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
             }
-          }
         },
-        "meta": {}
-      }
-    },
-    "GenericRequest": {
-      "type": "object",
-      "description": "Struktur payload spesifik dijelaskan pada docs/openapi.yaml dan contoh endpoint.",
-      "additionalProperties": true
-    },
-    "RegisterRequest": {
-      "type": "object",
-      "required": [
-        "store_name",
-        "business_type",
-        "username",
-        "full_name",
-        "password"
-      ],
-      "properties": {
-        "store_name": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 150,
-          "example": "Toko Sumber Rezeki"
+        "/admin/store/logo": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "image/png"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Unduh logo toko",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Unggah logo toko",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "JPEG, PNG, atau WebP",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Hapus logo toko",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
         },
-        "business_type": {
-          "type": "string",
-          "enum": [
-            "grocery",
-            "cafe_restaurant",
-            "pharmacy",
-            "building_materials",
-            "furniture",
-            "workshop_spareparts"
-          ],
-          "example": "grocery"
+        "/admin/users": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Daftar pengguna",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Buat akun pengguna pada toko aktif",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
         },
-        "username": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 80,
-          "example": "pemilik"
+        "/admin/users/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Ubah role atau status pengguna",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
         },
-        "full_name": {
-          "type": "string",
-          "maxLength": 150,
-          "example": "Pemilik Warung"
+        "/admin/users/{id}/reset-password": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Administration"
+                ],
+                "summary": "Reset password",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
         },
-        "password": {
-          "type": "string",
-          "format": "password",
-          "minLength": 12,
-          "maxLength": 128,
-          "example": "rahasia-kuat-123"
+        "/auth/bootstrap": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Alias lama pendaftaran toko dan pemilik",
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/login": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Masuk menggunakan username dan password",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.LoginRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/logout": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Mencabut refresh token",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/auth/offline-grant": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Membuat grant login lokal yang terbatas waktu",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/refresh": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Rotasi refresh token",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/register": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Mendaftarkan toko dan akun pemilik baru",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.RegisterRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/cash-movements": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cash"
+                ],
+                "summary": "Kas masuk keluar modal owner draw atau koreksi",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/categories": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Daftar kategori",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Tambah kategori",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/categories/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Ubah kategori dengan optimistic version",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Hapus kategori yang belum dipakai",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/customers": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer Debt"
+                ],
+                "summary": "Daftar pelanggan",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer Debt"
+                ],
+                "summary": "Tambah pelanggan",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/customers/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer Debt"
+                ],
+                "summary": "Ubah pelanggan batas utang atau blokir",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer Debt"
+                ],
+                "summary": "Hapus pelanggan tanpa riwayat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/employees": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employees \u0026 Payroll"
+                ],
+                "summary": "Daftar karyawan khusus pemilik",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employees \u0026 Payroll"
+                ],
+                "summary": "Hubungkan akun dan buat kode karyawan otomatis",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/employees/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employees \u0026 Payroll"
+                ],
+                "summary": "Ubah akun terkait status dan sistem gaji karyawan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employees \u0026 Payroll"
+                ],
+                "summary": "Hapus karyawan dan nonaktifkan akunnya",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/employees/{id}/salaries": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employees \u0026 Payroll"
+                ],
+                "summary": "Riwayat pembayaran gaji karyawan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employees \u0026 Payroll"
+                ],
+                "summary": "Catat pembayaran gaji bulanan harian atau per jam",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/employees/{id}/salaries/{salary_id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Employees \u0026 Payroll"
+                ],
+                "summary": "Hapus catatan pembayaran gaji yang salah",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "salary_id",
+                        "name": "salary_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/inventory/adjustments": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Inventory"
+                ],
+                "summary": "Penyesuaian rusak hilang atau pemakaian pribadi",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/inventory/balances": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Inventory"
+                ],
+                "summary": "Saldo dan stok minimum",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/inventory/opnames": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Inventory"
+                ],
+                "summary": "Membuat stok opname",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/inventory/opnames/{id}/confirm": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Inventory"
+                ],
+                "summary": "Konfirmasi dan bentuk mutasi selisih",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/inventory/opnames/{id}/items": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Inventory"
+                ],
+                "summary": "Isi hasil hitung stok pada draft opname",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/inventory/products/{product_id}/card": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Inventory"
+                ],
+                "summary": "Kartu stok append-only",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "product_id",
+                        "name": "product_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/me": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Profil pengguna aktif",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/payables": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Daftar hutang pemasok dari pembelian atau pencatatan manual",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Catat hutang pemasok secara manual",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/payables/{id}/payments": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Riwayat cicilan hutang pemasok",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Bayar cicilan hutang pemasok",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/price-rules/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Ubah aturan harga",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Hapus aturan harga",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/product-units/{unit_id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Ubah satuan produk; field yang tidak dikirim dipertahankan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "unit_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Hapus satuan produk selain satuan dasar",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "unit_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/product-units/{unit_id}/price-rules": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Riwayat aturan harga",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "unit_id",
+                        "name": "unit_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Tambah harga grosir atau harga efektif",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "unit_id",
+                        "name": "unit_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/products": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Cari produk berdasarkan nama SKU atau barcode",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "q",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "limit",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Tambah produk",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/products/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Detail produk dan multi-satuan",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Ubah/nonaktifkan produk",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Hapus produk baru yang belum memiliki riwayat khusus pemilik",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/products/{id}/image": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "image/png"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Unduh foto produk",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Unggah foto produk",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "JPEG, PNG, atau WebP",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Hapus foto produk",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/products/{id}/recipe": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Komposisi resep menu",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Simpan komposisi resep menu",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/products/{id}/units": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Tambah konversi satuan dan harga",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/purchases": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Daftar pembelian",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Catat pembelian dengan pembayaran penuh atau sebagian",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/purchases/suggestions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Saran pemesanan berdasarkan stok minimum",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/purchases/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Detail pembelian",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/purchases/{id}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Batalkan pesanan yang belum diterima dan belum dibayar",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/purchases/{id}/close": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Tutup pesanan yang diterima sebagian",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/purchases/{id}/receive": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Terima barang tambah stok batch dan HPP",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/purchases/{id}/returns": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Retur pembelian dan koreksi kewajiban",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/receivables": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer Debt"
+                ],
+                "summary": "Piutang dan filter jatuh tempo",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/receivables/{id}/payments": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer Debt"
+                ],
+                "summary": "Pembayaran utang sebagian atau penuh",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/receivables/{id}/reminder": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Customer Debt"
+                ],
+                "summary": "Payload pengingat WhatsApp yang harus dikonfirmasi manual",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/export/{type}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Ekspor CSV sesuai filter periode",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "type",
+                        "name": "type",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/inventory": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Stok mutasi dan nilai persediaan",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/inventory-movements": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Mutasi stok non-penjualan",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/inventory-overview": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Ringkasan stok",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/payables": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Ringkasan utang pemasok",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/prices": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Daftar harga jual",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/products": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Produk terlaris atau lambat bergerak",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/receivables": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Ringkasan piutang",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/sales-summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Omzet HPP dan estimasi laba kotor",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/sales": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Cari transaksi",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Transaksi penjualan atomik dan idempoten",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Idempotency-Key",
+                        "name": "Idempotency-Key",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/sales/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Detail transaksi item dan pembayaran",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/sales/{id}/receipt": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Payload struk digital atau ESC/POS",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/sales/{id}/returns": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Retur parsial tanpa menghapus transaksi asal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/sales/{id}/void": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Sales"
+                ],
+                "summary": "Void penuh dengan reversal stok dan pembayaran",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/shifts": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cash"
+                ],
+                "summary": "Buka sif",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/shifts/current": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cash"
+                ],
+                "summary": "Sif aktif perangkat",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/shifts/{id}/close": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Cash"
+                ],
+                "summary": "Tutup sif dan rekonsiliasi kas",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/supplier-debts/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Ringkasan hutang dan piutang pemasok",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/supplier-receivables": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Daftar piutang kepada pemasok",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Catat piutang pemasok secara manual",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/supplier-receivables/{id}/payments": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Riwayat penerimaan cicilan piutang pemasok",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Terima cicilan piutang pemasok",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/suppliers": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Daftar pemasok",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Tambah pemasok",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/suppliers/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Ubah pemasok",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Purchasing"
+                ],
+                "summary": "Hapus pemasok tanpa riwayat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/sync/devices": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Sync"
+                ],
+                "summary": "Kesehatan sinkronisasi perangkat",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/sync/pull": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Sync"
+                ],
+                "summary": "Pull master data berdasarkan cursor",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/sync/push": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Sync"
+                ],
+                "summary": "Push batch operasi idempoten",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "207": {
+                        "description": "Multi-Status",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/units": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Daftar satuan",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Tambah satuan",
+                "parameters": [
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/units/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Ubah satuan toko",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Payload JSON",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.GenericRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Catalog"
+                ],
+                "summary": "Hapus satuan yang belum dipakai",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/swaggerdocs.Envelope"
+                        }
+                    }
+                }
+            }
         }
-      }
     },
-    "LoginRequest": {
-      "type": "object",
-      "required": [
-        "username",
-        "password"
-      ],
-      "properties": {
-        "username": {
-          "type": "string",
-          "example": "pemilik"
+    "definitions": {
+        "swaggerdocs.APIError": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
         },
-        "password": {
-          "type": "string",
-          "format": "password",
-          "minLength": 8,
-          "example": "rahasia-kuat-123"
+        "swaggerdocs.Envelope": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "error": {
+                    "$ref": "#/definitions/swaggerdocs.APIError"
+                },
+                "meta": {
+                    "type": "object",
+                    "additionalProperties": true
+                }
+            }
         },
-        "device_code": {
-          "type": "string",
-          "maxLength": 64,
-          "example": "web-a1b2c3d4"
+        "swaggerdocs.GenericRequest": {
+            "type": "object",
+            "properties": {
+                "payload": {
+                    "type": "object",
+                    "additionalProperties": true
+                }
+            }
         },
-        "device_name": {
-          "type": "string",
-          "maxLength": 120,
-          "example": "Komputer Kasir"
+        "swaggerdocs.LoginRequest": {
+            "type": "object",
+            "properties": {
+                "device_code": {
+                    "type": "string"
+                },
+                "device_fingerprint": {
+                    "type": "string"
+                },
+                "device_name": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
         },
-        "device_fingerprint": {
-          "type": "string",
-          "minLength": 16,
-          "example": "a1b2c3d4e5f67890web"
+        "swaggerdocs.RegisterRequest": {
+            "type": "object",
+            "properties": {
+                "business_type": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                },
+                "store_name": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
         }
-      }
+    },
+    "securityDefinitions": {
+        "BearerAuth": {
+            "description": "Masukkan token dengan format: Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
+        }
     }
-  }
 }

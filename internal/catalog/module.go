@@ -12,7 +12,7 @@ func Register(r *gin.Engine, db *pgxpool.Pool, auditLog *audit.Logger, tokens *a
 	repo := NewRepository(db)
 	handler := NewHandler(repo, NewService(repo), auditLog)
 	g := r.Group("/api/v1")
-	g.Use(auth.RequireAuth(tokens))
+	g.Use(auth.RequireAuth(tokens), auth.HideCosts())
 	g.GET("/categories", handler.Categories)
 	g.POST("/categories", auth.RequirePermission("product.manage"), handler.CreateCategory)
 	g.PUT("/categories/:id", auth.RequirePermission("product.manage"), handler.UpdateCategory)
@@ -32,5 +32,7 @@ func Register(r *gin.Engine, db *pgxpool.Pool, auditLog *audit.Logger, tokens *a
 	g.PUT("/product-units/:unit_id", auth.RequirePermission("product.manage"), handler.UpdateProductUnit)
 	g.DELETE("/product-units/:unit_id", auth.RequireRole("owner"), handler.DeleteProductUnit)
 	g.POST("/product-units/:unit_id/price-rules", auth.RequirePermission("product.manage"), handler.AddPriceRule)
+	g.PUT("/price-rules/:id", auth.RequirePermission("product.manage"), handler.UpdatePriceRule)
+	g.DELETE("/price-rules/:id", auth.RequirePermission("product.manage"), handler.DeletePriceRule)
 	g.GET("/product-units/:unit_id/price-rules", handler.PriceRules)
 }

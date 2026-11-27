@@ -116,8 +116,8 @@ func normalizeCreateProductUnits(in ProductInput, input CreateProductInput) ([]P
 	return units, nil
 }
 
-func normalizeCreateProductInput(input CreateProductInput) (CreateProductInput, error) {
-	in := input.ProductInput
+// normalizeProductInput dipakai saat membuat dan mengubah produk.
+func normalizeProductInput(in ProductInput) (ProductInput, error) {
 	in.SKU = strings.ToUpper(strings.TrimSpace(in.SKU))
 	in.Name = strings.TrimSpace(in.Name)
 	in.Brand = strings.TrimSpace(in.Brand)
@@ -144,7 +144,15 @@ func normalizeCreateProductInput(input CreateProductInput) (CreateProductInput, 
 	}
 	if !validator.SKU(in.SKU) || in.Name == "" || in.MinimumStockMilli < 0 ||
 		!validator.OneOf(in.ProductKind, "stock", "ingredient", "menu", "medicine", "material", "service") {
-		return CreateProductInput{}, ErrInvalidProduct
+		return ProductInput{}, ErrInvalidProduct
+	}
+	return in, nil
+}
+
+func normalizeCreateProductInput(input CreateProductInput) (CreateProductInput, error) {
+	in, err := normalizeProductInput(input.ProductInput)
+	if err != nil {
+		return CreateProductInput{}, err
 	}
 	units, err := normalizeCreateProductUnits(in, input)
 	if err != nil {

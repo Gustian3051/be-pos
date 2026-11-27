@@ -1,8 +1,10 @@
 package purchase
 
 import (
+	"context"
 	"errors"
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/pos/backend/internal/platform/audit"
 	"github.com/pos/backend/internal/platform/httpx"
 	"net/http"
@@ -20,7 +22,7 @@ func (h *Handler) Suppliers(c *gin.Context) {
 	page := httpx.Pagination(c)
 	v, e := h.repo.Suppliers(c, c.GetString("store_id"), c.Query("q"), page.Limit+1, page.Offset)
 	if e != nil {
-		httpx.DatabaseError(c, e)
+		fail(c, e)
 		return
 	}
 	httpx.OKPage(c, v, page)
@@ -33,7 +35,7 @@ func (h *Handler) CreateSupplier(c *gin.Context) {
 	}
 	v, e := h.repo.CreateSupplier(c, c.GetString("store_id"), in)
 	if e != nil {
-		httpx.DatabaseError(c, e)
+		fail(c, e)
 		return
 	}
 	h.log(c, "supplier.create", v.ID, v)
@@ -47,7 +49,7 @@ func (h *Handler) UpdateSupplier(c *gin.Context) {
 	}
 	v, e := h.repo.UpdateSupplier(c, c.GetString("store_id"), c.Param("id"), in)
 	if e != nil {
-		httpx.DatabaseError(c, e)
+		fail(c, e)
 		return
 	}
 	h.log(c, "supplier.update", v.ID, v)
@@ -59,7 +61,7 @@ func (h *Handler) DeleteSupplier(c *gin.Context) {
 			httpx.Fail(c, http.StatusConflict, "supplier_in_use", "pemasok memiliki riwayat pembelian atau masih dipakai produk; nonaktifkan pemasok sebagai gantinya")
 			return
 		}
-		httpx.DatabaseError(c, e)
+		fail(c, e)
 		return
 	}
 	h.log(c, "supplier.delete", c.Param("id"), nil)
@@ -71,7 +73,7 @@ func (h *Handler) Create(c *gin.Context) {
 		httpx.Validation(c, map[string]string{"body": "pembelian tidak valid"})
 		return
 	}
-	v, e := h.repo.Create(c, c.GetString("store_id"), c.GetString("user_id"), in)
+	v, e := h.repo.Create(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), in)
 	if e != nil {
 		if errors.Is(e, ErrShiftRequired) {
 			httpx.Fail(c, http.StatusConflict, "shift_required", "pembelian tunai wajib memakai sif kasir aktif")
@@ -87,7 +89,7 @@ func (h *Handler) List(c *gin.Context) {
 	page := httpx.Pagination(c)
 	v, e := h.repo.List(c, c.GetString("store_id"), c.Query("status"), page.Limit+1, page.Offset)
 	if e != nil {
-		httpx.DatabaseError(c, e)
+		fail(c, e)
 		return
 	}
 	httpx.OKPage(c, v, page)
@@ -95,7 +97,7 @@ func (h *Handler) List(c *gin.Context) {
 func (h *Handler) Get(c *gin.Context) {
 	v, e := h.repo.Get(c, c.GetString("store_id"), c.Param("id"))
 	if e != nil {
-		httpx.DatabaseError(c, e)
+		fail(c, e)
 		return
 	}
 	httpx.OK(c, v)
@@ -112,7 +114,7 @@ func (h *Handler) Receive(c *gin.Context) {
 			httpx.Fail(c, http.StatusConflict, "invalid_purchase_receive", "pembelian tidak dapat diterima sebagian; periksa sisa jumlah barang dan status pembelian")
 			return
 		}
-		httpx.DatabaseError(c, e)
+		fail(c, e)
 		return
 	}
 	h.log(c, "purchase.receive", v.ID, v)
@@ -124,7 +126,7 @@ func (h *Handler) Pay(c *gin.Context) {
 		httpx.Validation(c, map[string]string{"body": "pembayaran tidak valid"})
 		return
 	}
-	if e := h.repo.PayPayable(c, c.GetString("store_id"), c.GetString("user_id"), c.Param("id"), in); e != nil {
+	if e := h.repo.PayPayable(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), c.Param("id"), in); e != nil {
 		if errors.Is(e, ErrShiftRequired) {
 			httpx.Fail(c, http.StatusConflict, "shift_required", "pembayaran utang tunai wajib memakai sif kasir aktif")
 			return
@@ -133,7 +135,7 @@ func (h *Handler) Pay(c *gin.Context) {
 			httpx.Fail(c, http.StatusConflict, "invalid_payment", "pembayaran melebihi saldo atau hutang sudah lunas")
 			return
 		}
-		httpx.DatabaseError(c, e)
+		fail(c, e)
 		return
 	}
 	h.log(c, "payable.pay", c.Param("id"), in)
@@ -145,7 +147,7 @@ func (h *Handler) Payables(c *gin.Context) {
 	status := debtStatus(c.Query("status"))
 	values, err := h.repo.Payables(c, c.GetString("store_id"), status, c.Query("q"), c.Query("overdue") == "true", page.Limit+1, page.Offset)
 	if err != nil {
-		httpx.DatabaseError(c, err)
+		fail(c, err)
 		return
 	}
 	httpx.OKPage(c, values, page)
@@ -162,7 +164,7 @@ func (h *Handler) CreateManualPayable(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		httpx.DatabaseError(c, err)
+		fail(c, err)
 		return
 	}
 	h.log(c, "payable.manual.create", value.ID, value)
@@ -174,7 +176,7 @@ func (h *Handler) SupplierReceivables(c *gin.Context) {
 	status := debtStatus(c.Query("status"))
 	values, err := h.repo.SupplierReceivables(c, c.GetString("store_id"), status, c.Query("q"), c.Query("overdue") == "true", page.Limit+1, page.Offset)
 	if err != nil {
-		httpx.DatabaseError(c, err)
+		fail(c, err)
 		return
 	}
 	httpx.OKPage(c, values, page)
@@ -191,7 +193,7 @@ func (h *Handler) CreateSupplierReceivable(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		httpx.DatabaseError(c, err)
+		fail(c, err)
 		return
 	}
 	h.log(c, "supplier_receivable.manual.create", value.ID, value)
@@ -204,7 +206,7 @@ func (h *Handler) PaySupplierReceivable(c *gin.Context) {
 		httpx.Validation(c, map[string]string{"body": "penerimaan cicilan tidak valid"})
 		return
 	}
-	if err := h.repo.PaySupplierReceivable(c, c.GetString("store_id"), c.GetString("user_id"), c.Param("id"), input); err != nil {
+	if err := h.repo.PaySupplierReceivable(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), c.Param("id"), input); err != nil {
 		if errors.Is(err, ErrShiftRequired) {
 			httpx.Fail(c, http.StatusConflict, "shift_required", "penerimaan tunai wajib memakai sif kasir aktif")
 			return
@@ -213,7 +215,7 @@ func (h *Handler) PaySupplierReceivable(c *gin.Context) {
 			httpx.Fail(c, http.StatusConflict, "invalid_payment", "penerimaan melebihi saldo piutang atau data tidak valid")
 			return
 		}
-		httpx.DatabaseError(c, err)
+		fail(c, err)
 		return
 	}
 	h.log(c, "supplier_receivable.pay", c.Param("id"), input)
@@ -223,7 +225,7 @@ func (h *Handler) PaySupplierReceivable(c *gin.Context) {
 func (h *Handler) PayablePayments(c *gin.Context) {
 	values, err := h.repo.DebtPayments(c, c.GetString("store_id"), c.Param("id"), false)
 	if err != nil {
-		httpx.DatabaseError(c, err)
+		fail(c, err)
 		return
 	}
 	httpx.OK(c, values)
@@ -232,7 +234,7 @@ func (h *Handler) PayablePayments(c *gin.Context) {
 func (h *Handler) SupplierReceivablePayments(c *gin.Context) {
 	values, err := h.repo.DebtPayments(c, c.GetString("store_id"), c.Param("id"), true)
 	if err != nil {
-		httpx.DatabaseError(c, err)
+		fail(c, err)
 		return
 	}
 	httpx.OK(c, values)
@@ -241,7 +243,7 @@ func (h *Handler) SupplierReceivablePayments(c *gin.Context) {
 func (h *Handler) DebtSummary(c *gin.Context) {
 	value, err := h.repo.DebtSummary(c, c.GetString("store_id"))
 	if err != nil {
-		httpx.DatabaseError(c, err)
+		fail(c, err)
 		return
 	}
 	httpx.OK(c, value)
@@ -285,7 +287,7 @@ func (h *Handler) Suggestions(c *gin.Context) {
 	page := httpx.Pagination(c)
 	v, e := h.repo.Suggestions(c, c.GetString("store_id"), page.Limit+1, page.Offset)
 	if e != nil {
-		httpx.DatabaseError(c, e)
+		fail(c, e)
 		return
 	}
 	httpx.OKPage(c, v, page)
@@ -302,12 +304,53 @@ func (h *Handler) Return(c *gin.Context) {
 			httpx.Fail(c, http.StatusConflict, "shift_required", "retur tunai wajib memakai sif kasir aktif")
 			return
 		}
-		httpx.Fail(c, http.StatusConflict, "invalid_purchase_return", "retur melebihi pembelian, stok, atau saldo kewajiban")
+		if errors.Is(e, ErrInvalidPurchase) || errors.Is(e, ErrInsufficientStock) {
+			httpx.Fail(c, http.StatusConflict, "invalid_purchase_return", "retur melebihi pembelian, stok, atau saldo kewajiban")
+			return
+		}
+		fail(c, e)
 		return
 	}
 	h.log(c, "purchase.return", id, in)
-	httpx.Created(c, gin.H{"id": id, "total": total})
+	body := gin.H{"id": id, "total": total}
+	if refund, err := h.repo.ReturnRefund(c, c.GetString("store_id"), id); err == nil {
+		body["refund_amount"], body["debt_reduction"] = refund, total-refund
+	}
+	httpx.Created(c, body)
 }
 func (h *Handler) log(c *gin.Context, action, id string, after any) {
 	h.audit.Write(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), action, "purchase", id, nil, after, "", c.GetString("request_id"))
+}
+
+// fail memetakan referensi lintas toko ke 422; selain itu galat database biasa.
+func fail(c *gin.Context, err error) {
+	var pgErr *pgconn.PgError
+	switch {
+	case errors.As(err, &pgErr) && pgErr.Code == "23505":
+		httpx.Fail(c, http.StatusConflict, "already_exists", "kode atau nomor sudah digunakan")
+		return
+	case errors.Is(err, ErrVersionConflict):
+		httpx.Fail(c, http.StatusConflict, "version_conflict", "data sudah berubah; muat ulang sebelum menyimpan")
+		return
+	case errors.Is(err, ErrOrderState):
+		httpx.Fail(c, http.StatusConflict, "invalid_purchase_state", "pesanan pembelian tidak dapat diubah pada status atau pembayaran saat ini")
+		return
+	}
+	if errors.Is(err, ErrInvalidReference) {
+		httpx.Fail(c, http.StatusUnprocessableEntity, "invalid_reference", "pemasok atau sif tidak valid untuk toko ini")
+		return
+	}
+	httpx.DatabaseError(c, err)
+}
+
+func (h *Handler) Cancel(c *gin.Context) { h.finishOrder(c, "cancel", h.repo.Cancel) }
+func (h *Handler) Close(c *gin.Context)  { h.finishOrder(c, "close", h.repo.Close) }
+
+func (h *Handler) finishOrder(c *gin.Context, action string, run func(context.Context, string, string) error) {
+	if err := run(c, c.GetString("store_id"), c.Param("id")); err != nil {
+		fail(c, err)
+		return
+	}
+	h.log(c, "purchase."+action, c.Param("id"), nil)
+	httpx.OK(c, gin.H{"id": c.Param("id")})
 }

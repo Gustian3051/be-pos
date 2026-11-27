@@ -2,11 +2,16 @@ package httpx
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/pos/backend/internal/platform/database"
 )
 
 type Error struct {
@@ -20,6 +25,8 @@ type Envelope struct {
 	Error *Error `json:"error,omitempty"`
 	Meta  any    `json:"meta,omitempty"`
 }
+
+const maxPage = 1_000_000
 
 type PageRequest struct {
 	Page   int
@@ -61,11 +68,42 @@ func Validation(c *gin.Context, fields map[string]string) {
 	}})
 }
 
+// DatabaseError memetakan galat yang disebabkan input ke 4xx.
 func DatabaseError(c *gin.Context, err error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		Fail(c, http.StatusNotFound, "not_found", "data tidak ditemukan")
 		return
 	}
+	if errors.Is(err, database.ErrVersionConflict) {
+		Fail(c, http.StatusConflict, "version_conflict", "data sudah berubah; muat ulang sebelum menyimpan")
+		return
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		// Dicatat: kode yang sama bisa berasal dari kekeliruan di server.
+		slog.Warn("request_rejected_by_database", "request_id", c.GetString("request_id"), "path", c.Request.URL.Path, "error", err)
+		switch pgErr.Code {
+		case "22P02", "22007", "22008", "22001", "22003":
+			Fail(c, http.StatusUnprocessableEntity, "invalid_input", "format atau panjang data tidak valid")
+			return
+		case "23505":
+			Fail(c, http.StatusConflict, "already_exists", "data dengan kode atau ID tersebut sudah ada")
+			return
+		case "23503":
+			Fail(c, http.StatusConflict, "invalid_reference", "data terkait tidak ditemukan atau masih dipakai")
+			return
+		case "23514", "23502":
+			Fail(c, http.StatusUnprocessableEntity, "invalid_input", "data tidak memenuhi aturan")
+			return
+		}
+	}
+	// ID yang bukan UUID gagal saat pengodean parameter, sebelum sampai server.
+	if strings.Contains(err.Error(), "failed to encode args") {
+		slog.Warn("request_rejected_by_encoding", "request_id", c.GetString("request_id"), "path", c.Request.URL.Path, "error", err)
+		Fail(c, http.StatusUnprocessableEntity, "invalid_input", "format data tidak valid")
+		return
+	}
+	slog.Error("request_failed", "request_id", c.GetString("request_id"), "path", c.Request.URL.Path, "error", err)
 	Fail(c, http.StatusInternalServerError, "internal_error", "terjadi kesalahan pada server")
 }
 
@@ -77,6 +115,10 @@ func Pagination(c *gin.Context) PageRequest {
 	page := integer(c.Query("page"), 1)
 	if page < 1 {
 		page = 1
+	}
+	// Batas atas mencegah offset melimpah.
+	if page > maxPage {
+		page = maxPage
 	}
 	return PageRequest{Page: page, Limit: limit, Offset: (page - 1) * limit}
 }

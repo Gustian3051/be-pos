@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/pos/backend/internal/platform/database"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -130,7 +132,7 @@ func (r *Repository) UpdateUser(ctx context.Context, storeID, actorID, id string
 	if err != nil {
 		return nil, err
 	}
-	if id == actorID && in.Status != "active" {
+	if strings.EqualFold(id, actorID) && in.Status != "active" {
 		return nil, ErrCannotDisableSelf
 	}
 	if currentRoleCode == "owner" && currentStatus == "active" && (newRoleCode != "owner" || in.Status != "active") {
@@ -151,7 +153,10 @@ func (r *Repository) UpdateUser(ctx context.Context, storeID, actorID, id string
 		return nil, ErrLinkedEmployeeOwnerRole
 	}
 
-	tag, err := tx.Exec(ctx, `UPDATE users SET role_id=$3,full_name=$4,status=$5 WHERE id=$1 AND store_id=$2 AND version=$6`, id, storeID, in.RoleID, in.FullName, in.Status, in.Version)
+	tag, err := tx.Exec(ctx, `UPDATE users SET role_id=$3,full_name=$4,status=$5::varchar,
+		failed_login_count=CASE WHEN $5::varchar='active' AND status<>'active' THEN 0 ELSE failed_login_count END,
+		locked_until=CASE WHEN $5::varchar='active' AND status<>'active' THEN NULL ELSE locked_until END
+		WHERE id=$1 AND store_id=$2 AND version=$6`, id, storeID, in.RoleID, in.FullName, in.Status, in.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +193,7 @@ func (r *Repository) ResetPassword(ctx context.Context, storeID, id, password st
 		return err
 	}
 	defer tx.Rollback(ctx)
-	tag, err := tx.Exec(ctx, `UPDATE users SET password_hash=$3,failed_login_count=0,locked_until=NULL WHERE id=$1 AND store_id=$2`, id, storeID, string(hash))
+	tag, err := tx.Exec(ctx, `UPDATE users SET password_hash=$3,failed_login_count=0,locked_until=NULL,session_version=session_version+1 WHERE id=$1 AND store_id=$2`, id, storeID, string(hash))
 	if err != nil {
 		return err
 	}
@@ -202,7 +207,7 @@ func (r *Repository) ResetPassword(ctx context.Context, storeID, id, password st
 }
 
 func (r *Repository) Store(ctx context.Context, storeID string) (map[string]any, error) {
-	rows, err := maps(ctx, r.db, `SELECT id,name,business_type,address,phone,timezone,receipt_footer,allow_negative_stock,require_debt_approval,discount_approval_threshold_bps,debt_approval_threshold,version,created_at,updated_at FROM stores WHERE id=$1`, storeID)
+	rows, err := maps(ctx, r.db, `SELECT id,name,business_type,address,phone,timezone,receipt_footer,allow_negative_stock,require_debt_approval,discount_approval_threshold_bps,debt_approval_threshold,version,created_at,updated_at,CASE WHEN logo_key='' THEN '' ELSE '/api/v1/admin/store/logo?v='||md5(logo_key) END AS logo_url FROM stores WHERE id=$1`, storeID)
 	if err != nil || len(rows) == 0 {
 		if err == nil {
 			err = pgx.ErrNoRows
@@ -223,12 +228,20 @@ func (r *Repository) UpdateStore(ctx context.Context, storeID string, in StoreIn
 	}
 	defer tx.Rollback(ctx)
 
-	rows, err := maps(ctx, tx, `UPDATE stores SET name=$2,business_type=$3,address=$4,phone=$5,timezone=$6,receipt_footer=$7,allow_negative_stock=$8,require_debt_approval=$9,discount_approval_threshold_bps=$10,debt_approval_threshold=$11 WHERE id=$1 AND version=$12 RETURNING id,name,business_type,address,phone,timezone,receipt_footer,allow_negative_stock,require_debt_approval,discount_approval_threshold_bps,debt_approval_threshold,version,updated_at`, storeID, in.Name, profile.Type, in.Address, in.Phone, in.Timezone, in.ReceiptFooter, in.AllowNegativeStock, in.RequireDebtApproval, in.DiscountApprovalThresholdBPS, in.DebtApprovalThreshold, in.Version)
-	if err != nil || len(rows) == 0 {
-		if err == nil {
-			err = pgx.ErrNoRows
-		}
+	var previousType string
+	if err = tx.QueryRow(ctx, `SELECT business_type FROM stores WHERE id=$1 FOR UPDATE`, storeID).Scan(&previousType); err != nil {
 		return nil, err
+	}
+	rows, err := maps(ctx, tx, `UPDATE stores SET name=$2,business_type=$3,address=$4,phone=$5,timezone=$6,receipt_footer=$7,allow_negative_stock=$8,require_debt_approval=$9,discount_approval_threshold_bps=$10,debt_approval_threshold=$11 WHERE id=$1 AND version=$12 RETURNING id,name,business_type,address,phone,timezone,receipt_footer,allow_negative_stock,require_debt_approval,discount_approval_threshold_bps,debt_approval_threshold,version,updated_at,CASE WHEN logo_key='' THEN '' ELSE '/api/v1/admin/store/logo?v='||md5(logo_key) END AS logo_url`, storeID, in.Name, profile.Type, in.Address, in.Phone, in.Timezone, in.ReceiptFooter, in.AllowNegativeStock, in.RequireDebtApproval, in.DiscountApprovalThresholdBPS, in.DebtApprovalThreshold, in.Version)
+	if err == nil && len(rows) == 0 {
+		err = database.ErrVersionConflict
+	}
+	if err != nil {
+		return nil, err
+	}
+	// Data bawaan hanya ditambahkan saat jenis usaha berganti.
+	if previousType == profile.Type {
+		profile.Categories, profile.Units = nil, nil
 	}
 	for _, category := range profile.Categories {
 		if _, err = tx.Exec(ctx, `INSERT INTO categories(store_id,name) VALUES($1,$2) ON CONFLICT(store_id,name) DO NOTHING`, storeID, category); err != nil {
@@ -246,13 +259,38 @@ func (r *Repository) UpdateStore(ctx context.Context, storeID string, in StoreIn
 	return rows[0], nil
 }
 
-func (r *Repository) RevokeDevice(ctx context.Context, storeID, id string) error {
-	tag, err := r.db.Exec(ctx, `UPDATE devices SET status='revoked' WHERE id=$1 AND store_id=$2 AND status='active'`, id, storeID)
+func (r *Repository) ApproveDevice(ctx context.Context, storeID, id string) error {
+	tag, err := r.db.Exec(ctx, `UPDATE devices SET status='active' WHERE id=$1 AND store_id=$2 AND status='pending'`, id, storeID)
 	if err == nil && tag.RowsAffected() != 1 {
 		return pgx.ErrNoRows
 	}
-	if err == nil {
-		_, _ = r.db.Exec(ctx, `UPDATE refresh_tokens SET revoked_at=now() WHERE device_id=$1 AND revoked_at IS NULL`, id)
+	return err
+}
+
+func (r *Repository) RevokeDevice(ctx context.Context, storeID, id string) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `UPDATE devices SET status='revoked' WHERE id=$1 AND store_id=$2 AND status IN ('active','pending')`, id, storeID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return pgx.ErrNoRows
+	}
+	if _, err = tx.Exec(ctx, `UPDATE refresh_tokens SET revoked_at=now() WHERE device_id=$1 AND revoked_at IS NULL`, id); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// RestoreDevice memulihkan perangkat yang salah dicabut.
+func (r *Repository) RestoreDevice(ctx context.Context, storeID, id string) error {
+	tag, err := r.db.Exec(ctx, `UPDATE devices SET status='active' WHERE id=$1 AND store_id=$2 AND status='revoked'`, id, storeID)
+	if err == nil && tag.RowsAffected() != 1 {
+		return pgx.ErrNoRows
 	}
 	return err
 }
@@ -325,4 +363,16 @@ func normalizeDatabaseValue(value any, dataTypeOID uint32) any {
 func uniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+// StoreSettings mengembalikan pengaturan toko sekarang tanpa versi.
+func (r *Repository) StoreSettings(ctx context.Context, storeID string) (StoreInput, error) {
+	var v StoreInput
+	err := r.db.QueryRow(ctx, `SELECT name,business_type,address,phone,timezone,receipt_footer,allow_negative_stock,require_debt_approval,discount_approval_threshold_bps,debt_approval_threshold FROM stores WHERE id=$1`, storeID).Scan(&v.Name, &v.BusinessType, &v.Address, &v.Phone, &v.Timezone, &v.ReceiptFooter, &v.AllowNegativeStock, &v.RequireDebtApproval, &v.DiscountApprovalThresholdBPS, &v.DebtApprovalThreshold)
+	return v, err
+}
+
+// User membaca satu akun toko, dipakai untuk jejak audit.
+func (r *Repository) User(ctx context.Context, storeID, id string) (any, error) {
+	return userByID(ctx, r.db, storeID, id)
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/pos/backend/internal/platform/maintenance"
 	"log/slog"
 	"net/http"
 	"os"
@@ -30,6 +31,7 @@ import (
 func main() {
 	_ = godotenv.Load()
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(log)
 	cfg, err := config.Load()
 	if err != nil {
 		log.Error("invalid_configuration", "error", err)
@@ -42,6 +44,10 @@ func main() {
 		os.Exit(1)
 	}
 	defer db.Close()
+	if err = database.RequireMigration(ctx, db, "main"); err != nil {
+		log.Error("schema_not_ready", "error", err, "hint", "jalankan go run ./cmd/migrate")
+		os.Exit(1)
+	}
 
 	deps := app.Dependencies{Config: cfg, DB: db, Log: log, Audit: audit.New(db, log)}
 	router := app.NewRouter(deps)
@@ -55,6 +61,14 @@ func main() {
 		}
 	}()
 
+	// Pembersihan data sementara berjalan di latar dan ikut berhenti.
+	workerCtx, stopWorker := context.WithCancel(context.Background())
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		maintenance.Run(workerCtx, db, log, time.Hour)
+	}()
+
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
@@ -63,4 +77,7 @@ func main() {
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		log.Error("shutdown_failed", "error", err)
 	}
+	// Ditunggu sebelum pool database ditutup.
+	stopWorker()
+	<-workerDone
 }

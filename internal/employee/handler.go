@@ -35,6 +35,8 @@ type employeeRequest struct {
 	MonthlySalary int64   `json:"monthly_salary"`
 	Status        string  `json:"status"`
 	Version       int64   `json:"version"`
+	// keepNoAccount: data lama tanpa akun tetap bisa diubah.
+	keepNoAccount bool
 }
 
 func (h *Handler) List(c *gin.Context) {
@@ -65,7 +67,8 @@ func (h *Handler) Create(c *gin.Context) {
 }
 
 func (h *Handler) Update(c *gin.Context) {
-	input, ok := bindEmployee(c, true)
+	before, _ := h.repo.Get(c, c.GetString("store_id"), c.Param("id"))
+	input, ok := h.bindEmployeeUpdate(c)
 	if !ok {
 		return
 	}
@@ -77,7 +80,7 @@ func (h *Handler) Update(c *gin.Context) {
 		httpx.DatabaseError(c, err)
 		return
 	}
-	h.log(c, "employee.update", value.ID, nil, value)
+	h.log(c, "employee.update", value.ID, before, value)
 	httpx.OK(c, value)
 }
 
@@ -127,12 +130,43 @@ func bindEmployee(c *gin.Context, requireVersion bool) (EmployeeInput, bool) {
 		httpx.Validation(c, map[string]string{"body": "format JSON atau tipe data karyawan tidak valid"})
 		return EmployeeInput{}, false
 	}
+	return validated(c, request, requireVersion)
+}
+
+func validated(c *gin.Context, request employeeRequest, requireVersion bool) (EmployeeInput, bool) {
 	input, fields := validateEmployeeRequest(request, requireVersion)
 	if len(fields) > 0 {
 		httpx.Validation(c, fields)
 		return EmployeeInput{}, false
 	}
 	return input, true
+}
+
+// bindEmployeeUpdate mempertahankan field yang tidak dikirim.
+func (h *Handler) bindEmployeeUpdate(c *gin.Context) (EmployeeInput, bool) {
+	current, err := h.repo.Get(c, c.GetString("store_id"), c.Param("id"))
+	if err != nil {
+		httpx.DatabaseError(c, err)
+		return EmployeeInput{}, false
+	}
+	stored, err := h.repo.EditableFields(c, c.GetString("store_id"), current.ID)
+	if err != nil {
+		httpx.DatabaseError(c, err)
+		return EmployeeInput{}, false
+	}
+	request := stored
+	sent, err := httpx.BindMerged(c, &request)
+	if err != nil {
+		httpx.Validation(c, map[string]string{"body": "format JSON atau tipe data karyawan tidak valid"})
+		return EmployeeInput{}, false
+	}
+	if sent["monthly_salary"] && !sent["salary_rate"] {
+		request.SalaryRate = request.MonthlySalary
+	}
+	// monthly_salary hanya alias lama; nilai akhirnya diturunkan dari tarif.
+	request.MonthlySalary = 0
+	request.keepNoAccount = stored.UserID == nil && !sent["user_id"]
+	return validated(c, request, true)
 }
 
 func validateEmployeeRequest(request employeeRequest, requireVersion bool) (EmployeeInput, map[string]string) {
@@ -144,7 +178,9 @@ func validateEmployeeRequest(request employeeRequest, requireVersion bool) (Empl
 
 	fields := make(map[string]string)
 	if request.UserID == nil || strings.TrimSpace(*request.UserID) == "" {
-		fields["user_id"] = "akun karyawan wajib dipilih; buat akun di Administrasi terlebih dahulu"
+		if !request.keepNoAccount {
+			fields["user_id"] = "akun karyawan wajib dipilih; buat akun di Administrasi terlebih dahulu"
+		}
 		request.UserID = nil
 	} else {
 		value := strings.TrimSpace(*request.UserID)

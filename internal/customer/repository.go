@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pos/backend/internal/platform/database"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +19,7 @@ type Repository struct{ db *pgxpool.Pool }
 
 func NewRepository(db *pgxpool.Pool) *Repository { return &Repository{db: db} }
 func (r *Repository) List(ctx context.Context, storeID, q string, limit, offset int) ([]Customer, error) {
-	rows, e := r.db.Query(ctx, `SELECT id,code,name,phone,address,credit_limit,blocked,status,version,created_at,updated_at FROM customers WHERE store_id=$1 AND ($2='' OR name ILIKE '%'||$2||'%' OR code ILIKE '%'||$2||'%' OR phone ILIKE '%'||$2||'%') ORDER BY name LIMIT $3 OFFSET $4`, storeID, q, limit, offset)
+	rows, e := r.db.Query(ctx, `SELECT id,code,name,phone,address,credit_limit,blocked,status,version,created_at,updated_at FROM customers WHERE store_id=$1 AND ($2='' OR name ILIKE '%'||$2||'%' OR code ILIKE '%'||$2||'%' OR phone ILIKE '%'||$2||'%') ORDER BY name,id LIMIT $3 OFFSET $4`, storeID, q, limit, offset)
 	if e != nil {
 		return nil, e
 	}
@@ -35,7 +36,7 @@ func (r *Repository) List(ctx context.Context, storeID, q string, limit, offset 
 }
 func (r *Repository) Create(ctx context.Context, storeID string, in Input) (Customer, error) {
 	var v Customer
-	e := r.db.QueryRow(ctx, `INSERT INTO customers(store_id,code,name,phone,address,credit_limit,blocked) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,code,name,phone,address,credit_limit,blocked,status,version,created_at,updated_at`, storeID, in.Code, in.Name, in.Phone, in.Address, in.CreditLimit, in.Blocked).Scan(&v.ID, &v.Code, &v.Name, &v.Phone, &v.Address, &v.CreditLimit, &v.Blocked, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
+	e := r.db.QueryRow(ctx, `INSERT INTO customers(store_id,code,name,phone,address,credit_limit,blocked,status) VALUES($1,$2,$3,$4,$5,$6,$7,COALESCE(NULLIF($8,''),'active')) RETURNING id,code,name,phone,address,credit_limit,blocked,status,version,created_at,updated_at`, storeID, in.Code, in.Name, in.Phone, in.Address, in.CreditLimit, in.Blocked, in.Status).Scan(&v.ID, &v.Code, &v.Name, &v.Phone, &v.Address, &v.CreditLimit, &v.Blocked, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
 	return v, e
 }
 func (r *Repository) Update(ctx context.Context, storeID, id string, in Input) (Customer, error) {
@@ -44,7 +45,7 @@ func (r *Repository) Update(ctx context.Context, storeID, id string, in Input) (
 	}
 	var v Customer
 	e := r.db.QueryRow(ctx, `UPDATE customers SET code=$3,name=$4,phone=$5,address=$6,credit_limit=$7,blocked=$8,status=$9 WHERE id=$1 AND store_id=$2 AND version=$10 RETURNING id,code,name,phone,address,credit_limit,blocked,status,version,created_at,updated_at`, id, storeID, in.Code, in.Name, in.Phone, in.Address, in.CreditLimit, in.Blocked, in.Status, in.Version).Scan(&v.ID, &v.Code, &v.Name, &v.Phone, &v.Address, &v.CreditLimit, &v.Blocked, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
-	return v, e
+	return v, database.VersionError(ctx, r.db, e, `SELECT EXISTS(SELECT 1 FROM customers WHERE id=$1 AND store_id=$2)`, id, storeID)
 }
 func (r *Repository) Delete(ctx context.Context, storeID, id string) error {
 	tx, e := r.db.BeginTx(ctx, pgx.TxOptions{})
@@ -69,7 +70,7 @@ func (r *Repository) Delete(ctx context.Context, storeID, id string) error {
 	return tx.Commit(ctx)
 }
 func (r *Repository) ListReceivables(ctx context.Context, storeID, status string, overdue bool, limit, offset int) ([]Receivable, error) {
-	rows, e := r.db.Query(ctx, `SELECT r.id,r.customer_id,c.name,r.sale_id,s.number,r.original_amount,r.paid_amount,r.balance,r.due_date,r.status,r.created_at,r.updated_at FROM receivables r JOIN customers c ON c.id=r.customer_id JOIN sales s ON s.id=r.sale_id WHERE r.store_id=$1 AND ($2='' OR r.status=$2) AND (NOT $3 OR r.status='open' AND r.due_date<CURRENT_DATE) ORDER BY r.due_date NULLS LAST,r.created_at LIMIT $4 OFFSET $5`, storeID, status, overdue, limit, offset)
+	rows, e := r.db.Query(ctx, `SELECT r.id,r.customer_id,c.name,r.sale_id,s.number,r.original_amount,r.paid_amount,r.balance,r.due_date,r.status,r.created_at,r.updated_at FROM receivables r JOIN customers c ON c.id=r.customer_id JOIN sales s ON s.id=r.sale_id WHERE r.store_id=$1 AND ($2='' OR r.status=$2) AND (NOT $3 OR r.status='open' AND r.due_date<(now() AT TIME ZONE (SELECT timezone FROM stores WHERE id=$1))::date) ORDER BY r.due_date NULLS LAST,r.created_at LIMIT $4 OFFSET $5`, storeID, status, overdue, limit, offset)
 	if e != nil {
 		return nil, e
 	}
@@ -84,7 +85,7 @@ func (r *Repository) ListReceivables(ctx context.Context, storeID, status string
 	}
 	return out, rows.Err()
 }
-func (r *Repository) Pay(ctx context.Context, storeID, userID, receivableID string, in PaymentInput) (Receivable, error) {
+func (r *Repository) Pay(ctx context.Context, storeID, userID, deviceID, receivableID string, in PaymentInput) (Receivable, error) {
 	tx, e := r.db.BeginTx(ctx, pgx.TxOptions{})
 	if e != nil {
 		return Receivable{}, e
@@ -98,16 +99,28 @@ func (r *Repository) Pay(ctx context.Context, storeID, userID, receivableID stri
 	if in.Amount > v.Balance {
 		return Receivable{}, ErrExcessPayment
 	}
+	in.ShiftID = database.OptionalID(in.ShiftID)
+	if in.ShiftID != nil && in.Method != "cash" {
+		owned, ownErr := database.ShiftInStore(ctx, tx, storeID, "", *in.ShiftID)
+		if ownErr != nil {
+			return Receivable{}, ownErr
+		}
+		if !owned {
+			return Receivable{}, ErrInvalidShift
+		}
+	}
 	if in.Method == "cash" {
 		if in.ShiftID == nil || strings.TrimSpace(*in.ShiftID) == "" {
 			return Receivable{}, ErrShiftRequired
 		}
-		var openShift bool
-		if e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cash_shifts WHERE id=$1 AND store_id=$2 AND status='open')`, *in.ShiftID, storeID).Scan(&openShift); e != nil {
-			return Receivable{}, e
-		}
-		if !openShift {
+		// Sif milik perangkat ini, dikunci agar tidak ditutup bersamaan.
+		var shiftID string
+		e = tx.QueryRow(ctx, `SELECT id FROM cash_shifts WHERE id=$1 AND store_id=$2 AND device_id=NULLIF($3,'')::uuid AND status='open' FOR SHARE`, *in.ShiftID, storeID, deviceID).Scan(&shiftID)
+		if errors.Is(e, pgx.ErrNoRows) {
 			return Receivable{}, ErrShiftRequired
+		}
+		if e != nil {
+			return Receivable{}, e
 		}
 	}
 	newBalance := v.Balance - in.Amount
@@ -151,4 +164,15 @@ func formatRupiah(v int64) string {
 		b.WriteRune(ch)
 	}
 	return b.String()
+}
+
+// ErrInvalidShift dipakai ketika sif bukan milik toko.
+var ErrInvalidShift = errors.New("shift does not belong to this store")
+
+// Input mengembalikan data pelanggan sekarang tanpa versi: klien wajib
+// mengirim versinya sendiri.
+func (r *Repository) Input(ctx context.Context, storeID, id string) (Input, error) {
+	var v Input
+	err := r.db.QueryRow(ctx, `SELECT code,name,phone,address,credit_limit,blocked,status FROM customers WHERE id=$1 AND store_id=$2`, id, storeID).Scan(&v.Code, &v.Name, &v.Phone, &v.Address, &v.CreditLimit, &v.Blocked, &v.Status)
+	return v, err
 }

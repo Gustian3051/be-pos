@@ -1,0 +1,2 @@
+# Skrip shell harus berakhiran LF agar jalan di Linux/WSL/container.
+*.sh text eol=lf

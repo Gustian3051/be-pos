@@ -9,3 +9,11 @@ tmp/
 
 # Automated QA reports
 qa-reports/
+
+# Dump database dan variasi file environment berisi data rahasia
+backups/
+*.dump
+*.dump.sha256
+.env.*
+!.env.example
+!.env.qa.example

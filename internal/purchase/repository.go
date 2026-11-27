@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pos/backend/internal/platform/database"
 	"math"
 	"math/big"
 	"strings"
@@ -18,6 +19,9 @@ var ErrInsufficientStock = errors.New("insufficient stock")
 var ErrSupplierInUse = errors.New("supplier has transaction history")
 var ErrShiftRequired = errors.New("cash payment requires active shift")
 var ErrInvalidDebt = errors.New("invalid supplier debt")
+var ErrVersionConflict = errors.New("version conflict")
+var ErrOrderState = errors.New("purchase order cannot change from its current state")
+var ErrInvalidReference = errors.New("supplier or shift does not belong to this store")
 
 type Repository struct{ db *pgxpool.Pool }
 
@@ -80,7 +84,7 @@ func proportionalAmount(total, weight, sum int64) (int64, error) {
 	return v.Int64(), nil
 }
 func (r *Repository) Suppliers(ctx context.Context, storeID, q string, limit, offset int) ([]Supplier, error) {
-	rows, e := r.db.Query(ctx, `SELECT id,code,name,phone,address,status,version,created_at,updated_at FROM suppliers WHERE store_id=$1 AND ($2='' OR name ILIKE '%'||$2||'%' OR code ILIKE '%'||$2||'%') ORDER BY name LIMIT $3 OFFSET $4`, storeID, q, limit, offset)
+	rows, e := r.db.Query(ctx, `SELECT id,code,name,phone,address,status,version,created_at,updated_at FROM suppliers WHERE store_id=$1 AND ($2='' OR name ILIKE '%'||$2||'%' OR code ILIKE '%'||$2||'%') ORDER BY name,id LIMIT $3 OFFSET $4`, storeID, q, limit, offset)
 	if e != nil {
 		return nil, e
 	}
@@ -101,11 +105,18 @@ func (r *Repository) CreateSupplier(ctx context.Context, storeID string, in Supp
 	return v, e
 }
 func (r *Repository) UpdateSupplier(ctx context.Context, storeID, id string, in SupplierInput) (Supplier, error) {
-	if in.Status == "" {
-		in.Status = "active"
-	}
 	var v Supplier
-	e := r.db.QueryRow(ctx, `UPDATE suppliers SET code=$3,name=$4,phone=$5,address=$6,status=$7 WHERE id=$1 AND store_id=$2 AND version=$8 RETURNING id,code,name,phone,address,status,version,created_at,updated_at`, id, storeID, in.Code, in.Name, in.Phone, in.Address, in.Status, in.Version).Scan(&v.ID, &v.Code, &v.Name, &v.Phone, &v.Address, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
+	// Status kosong mempertahankan status lama.
+	e := r.db.QueryRow(ctx, `UPDATE suppliers SET code=$3,name=$4,phone=$5,address=$6,status=COALESCE(NULLIF($7,''),status) WHERE id=$1 AND store_id=$2 AND version=$8 RETURNING id,code,name,phone,address,status,version,created_at,updated_at`, id, storeID, in.Code, in.Name, in.Phone, in.Address, in.Status, in.Version).Scan(&v.ID, &v.Code, &v.Name, &v.Phone, &v.Address, &v.Status, &v.Version, &v.CreatedAt, &v.UpdatedAt)
+	if errors.Is(e, pgx.ErrNoRows) {
+		var exists bool
+		if err := r.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM suppliers WHERE id=$1 AND store_id=$2)`, id, storeID).Scan(&exists); err != nil {
+			return v, err
+		}
+		if exists {
+			return v, ErrVersionConflict
+		}
+	}
 	return v, e
 }
 func (r *Repository) DeleteSupplier(ctx context.Context, storeID, id string) error {
@@ -136,21 +147,31 @@ func (r *Repository) DeleteSupplier(ctx context.Context, storeID, id string) err
 	return tx.Commit(ctx)
 }
 
-func requireOpenShiftTx(ctx context.Context, tx pgx.Tx, storeID, shiftID string) error {
-	var ok bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cash_shifts WHERE id=$1 AND store_id=$2 AND status='open')`, shiftID, storeID).Scan(&ok)
-	if err != nil {
-		return err
-	}
-	if !ok {
+// requireOpenShiftTx mengunci sif terbuka milik perangkat yang membayar.
+func requireOpenShiftTx(ctx context.Context, tx pgx.Tx, storeID, deviceID, shiftID string) error {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id FROM cash_shifts WHERE id=$1 AND store_id=$2 AND device_id=NULLIF($3,'')::uuid AND status='open' FOR SHARE`, shiftID, storeID, deviceID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrShiftRequired
 	}
-	return nil
+	return err
+}
+
+// requireOwnShiftTx memastikan sif opsional (pembayaran non-tunai) milik toko.
+func requireOwnShiftTx(ctx context.Context, tx pgx.Tx, storeID string, shiftID *string) error {
+	if shiftID == nil {
+		return nil
+	}
+	owned, err := database.ShiftInStore(ctx, tx, storeID, "", *shiftID)
+	if err == nil && !owned {
+		return ErrInvalidReference
+	}
+	return err
 }
 
 func recomputeDependentMenuCosts(ctx context.Context, tx pgx.Tx, ingredientProductID string) error {
 	_, err := tx.Exec(ctx, `UPDATE product_costs pc SET last_cost_per_base_milli=calc.hpp,average_cost_per_base_milli=calc.hpp,updated_at=now() FROM (
-		SELECT pr.product_id,COALESCE(sum(ri.quantity_milli*COALESCE(ic.average_cost_per_base_milli,0)/1000),0)*1000/pr.yield_quantity_milli AS hpp
+		SELECT pr.product_id,div(COALESCE(sum(ri.quantity_milli::numeric*COALESCE(NULLIF(ic.average_cost_per_base_milli,0),ic.last_cost_per_base_milli,0)),0),pr.yield_quantity_milli::numeric)::bigint AS hpp
 		FROM product_recipes pr
 		JOIN product_recipe_items ri ON ri.recipe_product_id=pr.product_id
 		LEFT JOIN product_costs ic ON ic.product_id=ri.ingredient_product_id
@@ -160,7 +181,7 @@ func recomputeDependentMenuCosts(ctx context.Context, tx pgx.Tx, ingredientProdu
 	return err
 }
 
-func (r *Repository) Create(ctx context.Context, storeID, userID string, in CreateInput) (Purchase, error) {
+func (r *Repository) Create(ctx context.Context, storeID, userID, deviceID string, in CreateInput) (Purchase, error) {
 	tx, e := r.db.Begin(ctx)
 	if e != nil {
 		return Purchase{}, e
@@ -188,11 +209,22 @@ func (r *Repository) Create(ctx context.Context, storeID, userID string, in Crea
 		if in.ShiftID == nil || *in.ShiftID == "" {
 			return Purchase{}, ErrShiftRequired
 		}
-		if e = requireOpenShiftTx(ctx, tx, storeID, *in.ShiftID); e != nil {
+		if e = requireOpenShiftTx(ctx, tx, storeID, deviceID, *in.ShiftID); e != nil {
 			return Purchase{}, e
 		}
 	}
-	number := fmt.Sprintf("PUR-%s-%06d", in.PurchasedAt.Format("20060102"), time.Now().UnixNano()%1000000)
+	var supplierOK bool
+	if e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM suppliers WHERE id::text=lower($1) AND store_id=$2 AND status='active')`, in.SupplierID, storeID).Scan(&supplierOK); e != nil {
+		return Purchase{}, e
+	}
+	if !supplierOK {
+		return Purchase{}, ErrInvalidReference
+	}
+	in.ShiftID = database.OptionalID(in.ShiftID)
+	if e = requireOwnShiftTx(ctx, tx, storeID, in.ShiftID); e != nil {
+		return Purchase{}, e
+	}
+	number := fmt.Sprintf("PUR-%s-%.8s", in.PurchasedAt.Format("20060102"), strings.ReplaceAll(uuid.NewString(), "-", ""))
 	var v Purchase
 	e = tx.QueryRow(ctx, `INSERT INTO purchases(store_id,supplier_id,number,invoice_number,subtotal,discount,additional_cost,total,paid_amount,due_date,purchased_at,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id,supplier_id,number,invoice_number,subtotal,discount,additional_cost,total,paid_amount,status,purchased_at,received_at,due_date,created_at`, storeID, in.SupplierID, number, in.InvoiceNumber, subtotal, in.Discount, in.AdditionalCost, total, in.PaidAmount, in.DueDate, in.PurchasedAt, userID).Scan(&v.ID, &v.SupplierID, &v.Number, &v.InvoiceNumber, &v.Subtotal, &v.Discount, &v.AdditionalCost, &v.Total, &v.PaidAmount, &v.Status, &v.PurchasedAt, &v.ReceivedAt, &v.DueDate, &v.CreatedAt)
 	if e != nil {
@@ -205,6 +237,15 @@ func (r *Repository) Create(ctx context.Context, storeID, userID string, in Crea
 		e = tx.QueryRow(ctx, `SELECT p.id,pu.conversion_factor_milli,p.track_batch FROM product_units pu JOIN products p ON p.id=pu.product_id WHERE pu.id=$1 AND p.store_id=$2 AND p.status='active' AND p.product_kind NOT IN ('menu','service')`, item.ProductUnitID, storeID).Scan(&productID, &factor, &trackBatch)
 		if e != nil {
 			return Purchase{}, e
+		}
+		if item.QuantityMilli%1000 != 0 {
+			var allows bool
+			if e = tx.QueryRow(ctx, `SELECT u.allows_fraction FROM product_units pu JOIN units u ON u.id=pu.unit_id WHERE pu.id=$1`, item.ProductUnitID).Scan(&allows); e != nil {
+				return Purchase{}, e
+			}
+			if !allows {
+				return Purchase{}, ErrInvalidPurchase
+			}
 		}
 		if trackBatch && item.BatchNumber == "" {
 			return Purchase{}, ErrInvalidPurchase
@@ -219,7 +260,7 @@ func (r *Repository) Create(ctx context.Context, storeID, userID string, in Crea
 		}
 	}
 	if in.PaidAmount > 0 {
-		if _, e = tx.Exec(ctx, `INSERT INTO payments(store_id,purchase_id,shift_id,method,amount,reference,direction,received_by,paid_at,tendered_amount,change_amount) VALUES($1,$2,$3,$4,$5,$6,'out',$7,$8,$5,0)`, storeID, v.ID, in.ShiftID, in.PaymentMethod, in.PaidAmount, in.PaymentReference, userID, in.PurchasedAt); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO payments(store_id,purchase_id,shift_id,method,amount,reference,direction,received_by,tendered_amount,change_amount) VALUES($1,$2,$3,$4,$5,$6,'out',$7,$5,0)`, storeID, v.ID, in.ShiftID, in.PaymentMethod, in.PaidAmount, in.PaymentReference, userID); e != nil {
 			return Purchase{}, e
 		}
 	}
@@ -235,7 +276,16 @@ func (r *Repository) Create(ctx context.Context, storeID, userID string, in Crea
 	}
 	return v, nil
 }
-func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, purchaseID string, in ReceiveInput) (Purchase, error) {
+func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, purchaseID string, in ReceiveInput) (v Purchase, err error) {
+	err = database.RetrySerializable(ctx, func() error {
+		var attemptErr error
+		v, attemptErr = r.receiveOnce(ctx, storeID, userID, deviceID, purchaseID, in)
+		return attemptErr
+	})
+	return v, err
+}
+
+func (r *Repository) receiveOnce(ctx context.Context, storeID, userID, deviceID, purchaseID string, in ReceiveInput) (Purchase, error) {
 	tx, e := r.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
 	if e != nil {
 		return Purchase{}, e
@@ -270,6 +320,9 @@ func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, pur
 		order = append(order, x.id)
 	}
 	rows.Close()
+	if rowsErr := rows.Err(); rowsErr != nil {
+		return Purchase{}, rowsErr
+	}
 	if len(ordered) == 0 {
 		return Purchase{}, ErrInvalidPurchase
 	}
@@ -308,8 +361,17 @@ func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, pur
 			continue
 		}
 		x := ordered[id]
-		base, baseErr := proportionalAmount(x.baseTotal, receiveQty, x.qty)
-		line, lineErr := proportionalAmount(x.lineTotal, receiveQty, x.qty)
+		// Kumulatif: penerimaan terakhir mengambil sisa pembulatan.
+		share := func(total int64) (int64, error) {
+			after, err := proportionalAmount(total, x.received+receiveQty, x.qty)
+			if err != nil {
+				return 0, err
+			}
+			before, err := proportionalAmount(total, x.received, x.qty)
+			return after - before, err
+		}
+		base, baseErr := share(x.baseTotal)
+		line, lineErr := share(x.lineTotal)
 		if baseErr != nil || lineErr != nil || base <= 0 {
 			return Purchase{}, ErrInvalidPurchase
 		}
@@ -343,12 +405,36 @@ func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, pur
 	for _, x := range items {
 		receiveValue += x.line
 	}
-	additionalShare, e := proportionalAmount(v.AdditionalCost, receiveValue, v.Subtotal)
-	if e != nil && v.AdditionalCost > 0 {
+	// Biaya tambahan dan diskon dibagi menurut nilai; bila seluruh barang
+	// gratis, menurut jumlah.
+	var before, now, whole int64
+	for _, id := range order {
+		x := ordered[id]
+		total := x.lineTotal
+		if v.Subtotal == 0 {
+			total = x.baseTotal
+		}
+		done, doneErr := proportionalAmount(total, x.received, x.qty)
+		after, afterErr := proportionalAmount(total, x.received+requested[id], x.qty)
+		if doneErr != nil || afterErr != nil {
+			return Purchase{}, ErrInvalidPurchase
+		}
+		before, now, whole = before+done, now+after-done, whole+total
+	}
+	headerShare := func(value int64) (int64, error) {
+		after, err := proportionalAmount(value, before+now, whole)
+		if err != nil {
+			return 0, err
+		}
+		done, err := proportionalAmount(value, before, whole)
+		return after - done, err
+	}
+	additionalShare, e := headerShare(v.AdditionalCost)
+	if e != nil {
 		return Purchase{}, e
 	}
-	discountShare, e := proportionalAmount(v.Discount, receiveValue, v.Subtotal)
-	if e != nil && v.Discount > 0 {
+	discountShare, e := headerShare(v.Discount)
+	if e != nil {
 		return Purchase{}, e
 	}
 	remainingCost, remainingWeight := receiveValue+additionalShare-discountShare, totalWeight
@@ -361,7 +447,9 @@ func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, pur
 			weight = items[i].base
 		}
 		allocated := remainingCost
-		if i < len(items)-1 {
+		if i < len(items)-1 && remainingWeight <= 0 {
+			allocated = 0
+		} else if i < len(items)-1 {
 			allocated, e = proportionalAmount(remainingCost, weight, remainingWeight)
 			if e != nil {
 				return Purchase{}, e
@@ -376,7 +464,7 @@ func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, pur
 			return Purchase{}, e
 		}
 		var current, avg int64
-		e = tx.QueryRow(ctx, `SELECT COALESCE((SELECT sm.balance_after_milli FROM stock_movements sm WHERE sm.product_id=p.id ORDER BY sm.created_at DESC,sm.id DESC LIMIT 1),0)::bigint,COALESCE(pc.average_cost_per_base_milli,0) FROM products p LEFT JOIN product_costs pc ON pc.product_id=p.id WHERE p.id=$1`, x.product).Scan(&current, &avg)
+		e = tx.QueryRow(ctx, `SELECT COALESCE((SELECT sm.balance_after_milli FROM stock_movements sm WHERE sm.product_id=p.id ORDER BY sm.seq DESC LIMIT 1),0)::bigint,COALESCE(pc.average_cost_per_base_milli,0) FROM products p LEFT JOIN product_costs pc ON pc.product_id=p.id WHERE p.id=$1`, x.product).Scan(&current, &avg)
 		if e != nil {
 			return Purchase{}, e
 		}
@@ -392,7 +480,7 @@ func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, pur
 		var batchID any
 		if x.batch != "" {
 			var id string
-			if e = tx.QueryRow(ctx, `INSERT INTO stock_batches(store_id,product_id,batch_number,expires_on,quantity_milli) VALUES($1,$2,$3,$4,$5) ON CONFLICT(store_id,product_id,batch_number) DO UPDATE SET quantity_milli=stock_batches.quantity_milli+EXCLUDED.quantity_milli,expires_on=COALESCE(EXCLUDED.expires_on,stock_batches.expires_on) RETURNING id`, storeID, x.product, x.batch, x.expires, x.base).Scan(&id); e != nil {
+			if e = tx.QueryRow(ctx, `INSERT INTO stock_batches(store_id,product_id,batch_number,expires_on,quantity_milli) VALUES($1,$2,$3,$4,$5) ON CONFLICT(store_id,product_id,batch_number) DO UPDATE SET quantity_milli=stock_batches.quantity_milli+EXCLUDED.quantity_milli,expires_on=LEAST(stock_batches.expires_on,EXCLUDED.expires_on) RETURNING id`, storeID, x.product, x.batch, x.expires, x.base).Scan(&id); e != nil {
 				return Purchase{}, e
 			}
 			batchID = id
@@ -416,6 +504,15 @@ func (r *Repository) Receive(ctx context.Context, storeID, userID, deviceID, pur
 		if e = recomputeDependentMenuCosts(ctx, tx, x.product); e != nil {
 			return Purchase{}, e
 		}
+	}
+	if in.DueDate != nil {
+		if _, e = tx.Exec(ctx, `UPDATE purchases SET due_date=$2 WHERE id=$1`, purchaseID, in.DueDate); e != nil {
+			return Purchase{}, e
+		}
+		if _, e = tx.Exec(ctx, `UPDATE payables SET due_date=$2,updated_at=now() WHERE purchase_id=$1`, purchaseID, in.DueDate); e != nil {
+			return Purchase{}, e
+		}
+		v.DueDate = in.DueDate
 	}
 	var allReceived bool
 	if e = tx.QueryRow(ctx, `SELECT COALESCE(bool_and(received_quantity_milli >= quantity_milli),false) FROM purchase_items WHERE purchase_id=$1`, purchaseID).Scan(&allReceived); e != nil {
@@ -573,7 +670,7 @@ func (r *Repository) Get(ctx context.Context, storeID, purchaseID string) (Detai
 	return d, itemRows.Err()
 }
 
-func (r *Repository) PayPayable(ctx context.Context, storeID, userID, id string, in PayInput) error {
+func (r *Repository) PayPayable(ctx context.Context, storeID, userID, deviceID, id string, in PayInput) error {
 	tx, e := r.db.Begin(ctx)
 	if e != nil {
 		return e
@@ -595,11 +692,15 @@ func (r *Repository) PayPayable(ctx context.Context, storeID, userID, id string,
 	if balance-in.Amount == 0 {
 		status = "paid"
 	}
+	in.ShiftID = database.OptionalID(in.ShiftID)
+	if e = requireOwnShiftTx(ctx, tx, storeID, in.ShiftID); e != nil {
+		return e
+	}
 	if in.Method == "cash" {
 		if in.ShiftID == nil || *in.ShiftID == "" {
 			return ErrShiftRequired
 		}
-		if e = requireOpenShiftTx(ctx, tx, storeID, *in.ShiftID); e != nil {
+		if e = requireOpenShiftTx(ctx, tx, storeID, deviceID, *in.ShiftID); e != nil {
 			return e
 		}
 	}
@@ -625,7 +726,7 @@ func (r *Repository) Payables(ctx context.Context, storeID, status, query string
 		LEFT JOIN purchases pu ON pu.id=p.purchase_id
 		WHERE p.store_id=$1
 		  AND ($2='' OR p.status=$2)
-		  AND (NOT $3 OR (p.status='open' AND p.due_date<CURRENT_DATE))
+		  AND (NOT $3 OR (p.status='open' AND p.due_date<(now() AT TIME ZONE (SELECT timezone FROM stores WHERE id=$1))::date))
 		  AND ($4='' OR s.name ILIKE '%'||$4||'%' OR p.reference_number ILIKE '%'||$4||'%' OR p.description ILIKE '%'||$4||'%' OR pu.number ILIKE '%'||$4||'%')
 		ORDER BY CASE WHEN p.status='open' THEN 0 ELSE 1 END,p.due_date NULLS LAST,p.created_at DESC
 		LIMIT $5 OFFSET $6`, storeID, status, overdue, strings.TrimSpace(query), limit, offset)
@@ -672,7 +773,7 @@ func (r *Repository) SupplierReceivables(ctx context.Context, storeID, status, q
 		JOIN suppliers s ON s.id=sr.supplier_id
 		WHERE sr.store_id=$1
 		  AND ($2='' OR sr.status=$2)
-		  AND (NOT $3 OR (sr.status='open' AND sr.due_date<CURRENT_DATE))
+		  AND (NOT $3 OR (sr.status='open' AND sr.due_date<(now() AT TIME ZONE (SELECT timezone FROM stores WHERE id=$1))::date))
 		  AND ($4='' OR s.name ILIKE '%'||$4||'%' OR sr.reference_number ILIKE '%'||$4||'%' OR sr.description ILIKE '%'||$4||'%')
 		ORDER BY CASE WHEN sr.status='open' THEN 0 ELSE 1 END,sr.due_date NULLS LAST,sr.created_at DESC
 		LIMIT $5 OFFSET $6`, storeID, status, overdue, strings.TrimSpace(query), limit, offset)
@@ -712,7 +813,7 @@ func (r *Repository) CreateSupplierReceivable(ctx context.Context, storeID, user
 	return value, err
 }
 
-func (r *Repository) PaySupplierReceivable(ctx context.Context, storeID, userID, id string, input PayInput) error {
+func (r *Repository) PaySupplierReceivable(ctx context.Context, storeID, userID, deviceID, id string, input PayInput) error {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -727,11 +828,15 @@ func (r *Repository) PaySupplierReceivable(ctx context.Context, storeID, userID,
 	if input.Amount <= 0 || input.Amount > balance {
 		return ErrInvalidDebt
 	}
+	input.ShiftID = database.OptionalID(input.ShiftID)
+	if err = requireOwnShiftTx(ctx, tx, storeID, input.ShiftID); err != nil {
+		return err
+	}
 	if input.Method == "cash" {
 		if input.ShiftID == nil || *input.ShiftID == "" {
 			return ErrShiftRequired
 		}
-		if err = requireOpenShiftTx(ctx, tx, storeID, *input.ShiftID); err != nil {
+		if err = requireOpenShiftTx(ctx, tx, storeID, deviceID, *input.ShiftID); err != nil {
 			return err
 		}
 	}
@@ -773,9 +878,9 @@ func (r *Repository) DebtSummary(ctx context.Context, storeID string) (map[strin
 	var payableOpen, payableOverdue, receivableOpen, receivableOverdue int64
 	err := r.db.QueryRow(ctx, `SELECT
 		COALESCE((SELECT sum(balance) FROM payables WHERE store_id=$1 AND status='open'),0)::bigint,
-		COALESCE((SELECT sum(balance) FROM payables WHERE store_id=$1 AND status='open' AND due_date<CURRENT_DATE),0)::bigint,
+		COALESCE((SELECT sum(balance) FROM payables WHERE store_id=$1 AND status='open' AND due_date<(now() AT TIME ZONE (SELECT timezone FROM stores WHERE id=$1))::date),0)::bigint,
 		COALESCE((SELECT sum(balance) FROM supplier_receivables WHERE store_id=$1 AND status='open'),0)::bigint,
-		COALESCE((SELECT sum(balance) FROM supplier_receivables WHERE store_id=$1 AND status='open' AND due_date<CURRENT_DATE),0)::bigint`, storeID).Scan(&payableOpen, &payableOverdue, &receivableOpen, &receivableOverdue)
+		COALESCE((SELECT sum(balance) FROM supplier_receivables WHERE store_id=$1 AND status='open' AND due_date<(now() AT TIME ZONE (SELECT timezone FROM stores WHERE id=$1))::date),0)::bigint`, storeID).Scan(&payableOpen, &payableOverdue, &receivableOpen, &receivableOverdue)
 	if err != nil {
 		return nil, err
 	}
@@ -786,7 +891,7 @@ func (r *Repository) DebtSummary(ctx context.Context, storeID string) (map[strin
 }
 
 func (r *Repository) Suggestions(ctx context.Context, storeID string, limit, offset int) ([]map[string]any, error) {
-	rows, e := r.db.Query(ctx, `SELECT p.id product_id,p.sku,p.name,p.primary_supplier_id,s.name supplier_name,p.minimum_stock_milli,COALESCE(balance.balance_after_milli,0)::bigint current_stock_milli,GREATEST(p.minimum_stock_milli*2-COALESCE(balance.balance_after_milli,0),0)::bigint suggested_base_quantity_milli FROM products p LEFT JOIN suppliers s ON s.id=p.primary_supplier_id LEFT JOIN LATERAL (SELECT sm.balance_after_milli FROM stock_movements sm WHERE sm.product_id=p.id ORDER BY sm.created_at DESC,sm.id DESC LIMIT 1) balance ON true WHERE p.store_id=$1 AND p.status='active' AND p.product_kind NOT IN ('menu','service') AND COALESCE(balance.balance_after_milli,0)<=p.minimum_stock_milli ORDER BY suggested_base_quantity_milli DESC,p.name LIMIT $2 OFFSET $3`, storeID, limit, offset)
+	rows, e := r.db.Query(ctx, `SELECT p.id::text product_id,p.sku,p.name,p.primary_supplier_id::text primary_supplier_id,s.name supplier_name,p.minimum_stock_milli,COALESCE(balance.balance_after_milli,0)::bigint current_stock_milli,GREATEST(p.minimum_stock_milli*2-COALESCE(balance.balance_after_milli,0),0)::bigint suggested_base_quantity_milli FROM products p LEFT JOIN suppliers s ON s.id=p.primary_supplier_id LEFT JOIN LATERAL (SELECT sm.balance_after_milli FROM stock_movements sm WHERE sm.product_id=p.id ORDER BY sm.seq DESC LIMIT 1) balance ON true WHERE p.store_id=$1 AND p.status='active' AND p.product_kind NOT IN ('menu','service') AND COALESCE(balance.balance_after_milli,0)<=p.minimum_stock_milli ORDER BY suggested_base_quantity_milli DESC,p.name LIMIT $2 OFFSET $3`, storeID, limit, offset)
 	if e != nil {
 		return nil, e
 	}
@@ -806,7 +911,16 @@ func (r *Repository) Suggestions(ctx context.Context, storeID string, limit, off
 	}
 	return out, rows.Err()
 }
-func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, purchaseID string, in ReturnInput) (string, int64, error) {
+func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, purchaseID string, in ReturnInput) (id string, total int64, err error) {
+	err = database.RetrySerializable(ctx, func() error {
+		var attemptErr error
+		id, total, attemptErr = r.returnOnce(ctx, storeID, userID, deviceID, purchaseID, in)
+		return attemptErr
+	})
+	return id, total, err
+}
+
+func (r *Repository) returnOnce(ctx context.Context, storeID, userID, deviceID, purchaseID string, in ReturnInput) (string, int64, error) {
 	tx, e := r.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable})
 	if e != nil {
 		return "", 0, e
@@ -816,35 +930,78 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, purc
 	if e = tx.QueryRow(ctx, `SELECT status FROM purchases WHERE id=$1 AND store_id=$2 FOR UPDATE`, purchaseID, storeID).Scan(&status); e != nil {
 		return "", 0, e
 	}
-	if status != "received" && status != "returned" {
+	if status != "received" && status != "returned" && status != "partially_received" {
 		return "", 0, ErrInvalidPurchase
 	}
 	returnID := uuid.NewString()
 	if _, e = tx.Exec(ctx, `INSERT INTO return_transactions(id,store_id,return_type,source_id,total,reason,created_by,approved_by) VALUES($1,$2,'purchase',$3,0,$4,$5,$5)`, returnID, storeID, purchaseID, in.Reason, userID); e != nil {
 		return "", 0, e
 	}
+	// landed adalah nilai persediaan yang keluar (termasuk diskon header dan
+	// biaya tambahan saat diterima); total adalah uang yang kembali dari
+	// pemasok (neto diskon header, tanpa biaya tambahan).
+	shiftID := database.OptionalID(in.ShiftID)
+	if e = requireOwnShiftTx(ctx, tx, storeID, shiftID); e != nil {
+		return "", 0, e
+	}
 	var total int64
 	for _, ri := range in.Items {
 		var productID string
-		var bought, base, line int64
+		var bought, base, line, received int64
 		var batchNumber string
-		if e = tx.QueryRow(ctx, `SELECT product_id,quantity_milli,base_quantity_milli,line_total,batch_number FROM purchase_items WHERE id=$1 AND purchase_id=$2`, ri.PurchaseItemID, purchaseID).Scan(&productID, &bought, &base, &line, &batchNumber); e != nil {
+		if e = tx.QueryRow(ctx, `SELECT product_id,quantity_milli,base_quantity_milli,line_total,batch_number,received_quantity_milli FROM purchase_items WHERE id=$1 AND purchase_id=$2`, ri.PurchaseItemID, purchaseID).Scan(&productID, &bought, &base, &line, &batchNumber, &received); e != nil {
 			return "", 0, e
 		}
 		var returned int64
 		if e = tx.QueryRow(ctx, `SELECT COALESCE(sum(x.quantity_milli),0)::bigint FROM return_items x JOIN return_transactions rt ON rt.id=x.return_id WHERE rt.source_id=$1 AND x.source_item_id=$2`, purchaseID, ri.PurchaseItemID).Scan(&returned); e != nil {
 			return "", 0, e
 		}
-		if returned+ri.QuantityMilli > bought {
+		if returned > received || ri.QuantityMilli > received-returned {
 			return "", 0, ErrInvalidPurchase
 		}
-		baseReturn := ri.QuantityMilli * base / bought
-		amount := ri.QuantityMilli * line / bought
+		// Diskon header dibagi per baris secara kumulatif agar jumlahnya pas.
+		var netLine, receivedCost int64
+		if e = tx.QueryRow(ctx, `SELECT x.net,COALESCE((SELECT sum(cost_total) FROM purchase_receipt_items WHERE purchase_item_id=$2),x.line)::bigint
+			FROM (SELECT pi.id,pi.line_total AS line,
+				(pi.line_total
+				 - COALESCE(floor(p.discount::numeric*sum(pi.line_total) OVER w/NULLIF(p.subtotal,0)),0)
+				 + COALESCE(floor(p.discount::numeric*(sum(pi.line_total) OVER w-pi.line_total)/NULLIF(p.subtotal,0)),0))::bigint AS net
+				FROM purchase_items pi JOIN purchases p ON p.id=pi.purchase_id WHERE pi.purchase_id=$1
+				WINDOW w AS (ORDER BY pi.id)) x WHERE x.id=$2`, purchaseID, ri.PurchaseItemID).Scan(&netLine, &receivedCost); e != nil {
+			return "", 0, e
+		}
+		// share menghitung bagian retur ini secara kumulatif sehingga retur
+		// terakhir mengambil sisa pembulatan.
+		share := func(value int64) (int64, error) {
+			after, err := proportionalAmount(value, returned+ri.QuantityMilli, bought)
+			if err != nil {
+				return 0, err
+			}
+			before, err := proportionalAmount(value, returned, bought)
+			return after - before, err
+		}
+		baseReturn, e := share(base)
+		if e != nil || baseReturn <= 0 {
+			return "", 0, ErrInvalidPurchase
+		}
+		amount, e := share(netLine)
+		if e != nil {
+			return "", 0, e
+		}
+		afterCost, e := proportionalAmount(receivedCost, returned+ri.QuantityMilli, received)
+		if e != nil {
+			return "", 0, e
+		}
+		beforeCost, e := proportionalAmount(receivedCost, returned, received)
+		if e != nil {
+			return "", 0, e
+		}
+		cost := afterCost - beforeCost
 		if _, e = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, productID); e != nil {
 			return "", 0, e
 		}
 		var balance int64
-		if e = tx.QueryRow(ctx, `SELECT COALESCE((SELECT balance_after_milli FROM stock_movements WHERE product_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1),0)::bigint`, productID).Scan(&balance); e != nil {
+		if e = tx.QueryRow(ctx, `SELECT COALESCE((SELECT balance_after_milli FROM stock_movements WHERE product_id=$1 ORDER BY seq DESC LIMIT 1),0)::bigint`, productID).Scan(&balance); e != nil {
 			return "", 0, e
 		}
 		if balance < baseReturn {
@@ -858,7 +1015,10 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, purc
 		if batchNumber != "" {
 			var id string
 			tag, updateErr := tx.Exec(ctx, `UPDATE stock_batches SET quantity_milli=quantity_milli-$3 WHERE store_id=$1 AND product_id=$2 AND batch_number=$4 AND quantity_milli>=$3`, storeID, productID, baseReturn, batchNumber)
-			if updateErr != nil || tag.RowsAffected() != 1 {
+			if updateErr != nil {
+				return "", 0, updateErr
+			}
+			if tag.RowsAffected() != 1 {
 				return "", 0, ErrInsufficientStock
 			}
 			if e = tx.QueryRow(ctx, `SELECT id FROM stock_batches WHERE store_id=$1 AND product_id=$2 AND batch_number=$3`, storeID, productID, batchNumber).Scan(&id); e != nil {
@@ -873,10 +1033,11 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, purc
 		if e = tx.QueryRow(ctx, `SELECT COALESCE(average_cost_per_base_milli,0) FROM product_costs WHERE product_id=$1`, productID).Scan(&avg); e != nil && !errors.Is(e, pgx.ErrNoRows) {
 			return "", 0, e
 		}
-		newAvg := int64(0)
+		// Stok habis: HPP terakhir dipertahankan.
+		newAvg := avg
 		if balance-baseReturn > 0 {
 			valueBefore := balance * avg / 1000
-			valueAfter := valueBefore - amount
+			valueAfter := valueBefore - cost
 			if valueAfter < 0 {
 				valueAfter = 0
 			}
@@ -889,44 +1050,141 @@ func (r *Repository) Return(ctx context.Context, storeID, userID, deviceID, purc
 			return "", 0, e
 		}
 	}
-	if in.Settlement == "payable" {
-		var id string
-		var balance int64
-		if e = tx.QueryRow(ctx, `SELECT id,balance FROM payables WHERE purchase_id=$1 AND status='open' FOR UPDATE`, purchaseID).Scan(&id, &balance); e != nil {
-			return "", 0, e
-		}
-		if total > balance {
-			return "", 0, ErrInvalidPurchase
-		}
-		newBalance := balance - total
+	// Retur mengurangi hutang yang masih terbuka lebih dulu; hanya sisanya,
+	// sebatas uang yang sudah dibayar, yang dicatat sebagai uang masuk.
+	var payableID, payableStatus string
+	var balance, instalments int64
+	e = tx.QueryRow(ctx, `SELECT id,status,balance,paid_amount FROM payables WHERE purchase_id=$1 FOR UPDATE`, purchaseID).Scan(&payableID, &payableStatus, &balance, &instalments)
+	if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+		return "", 0, e
+	}
+	var credit int64
+	if payableStatus == "open" {
+		credit = min(total, balance)
+	}
+	refund := total - credit
+	if in.Settlement == "payable" && (payableStatus != "open" || refund > 0) {
+		return "", 0, ErrInvalidPurchase
+	}
+	if credit > 0 {
 		newStatus := "open"
-		if newBalance == 0 {
+		if balance == credit {
 			newStatus = "paid"
 		}
-		if _, e = tx.Exec(ctx, `UPDATE payables SET original_amount=original_amount-$2,balance=$3,status=$4,updated_at=now() WHERE id=$1`, id, total, newBalance, newStatus); e != nil {
+		if _, e = tx.Exec(ctx, `UPDATE payables SET balance=balance-$2,status=$3,updated_at=now() WHERE id=$1`, payableID, credit, newStatus); e != nil {
 			return "", 0, e
 		}
-	} else {
+	}
+	if refund > 0 {
+		var paid int64
+		if e = tx.QueryRow(ctx, `SELECT COALESCE(sum(CASE WHEN direction='out' THEN amount ELSE -amount END),0)::bigint FROM payments WHERE purchase_id=$1`, purchaseID).Scan(&paid); e != nil {
+			return "", 0, e
+		}
+		if refund > paid+instalments {
+			return "", 0, ErrInvalidPurchase
+		}
 		if in.Settlement == "cash" {
-			if in.ShiftID == nil || *in.ShiftID == "" {
+			if shiftID == nil {
 				return "", 0, ErrShiftRequired
 			}
-			if e = requireOpenShiftTx(ctx, tx, storeID, *in.ShiftID); e != nil {
+			if e = requireOpenShiftTx(ctx, tx, storeID, deviceID, *shiftID); e != nil {
 				return "", 0, e
 			}
 		}
-		if _, e = tx.Exec(ctx, `INSERT INTO payments(store_id,purchase_id,shift_id,method,amount,reference,direction,received_by,tendered_amount,change_amount) VALUES($1,$2,$3,$4,$5,$6,'in',$7,$5,0)`, storeID, purchaseID, in.ShiftID, in.Settlement, total, "purchase-return:"+returnID, userID); e != nil {
+		if _, e = tx.Exec(ctx, `INSERT INTO payments(store_id,purchase_id,shift_id,method,amount,reference,direction,received_by,tendered_amount,change_amount) VALUES($1,$2,$3,$4,$5,$6,'in',$7,$5,0)`, storeID, purchaseID, shiftID, in.Settlement, refund, "purchase-return:"+returnID, userID); e != nil {
 			return "", 0, e
 		}
 	}
 	if _, e = tx.Exec(ctx, `UPDATE return_transactions SET total=$2 WHERE id=$1`, returnID, total); e != nil {
 		return "", 0, e
 	}
-	if _, e = tx.Exec(ctx, `UPDATE purchases SET status='returned' WHERE id=$1`, purchaseID); e != nil {
+	if _, e = tx.Exec(ctx, `UPDATE purchases SET status='returned' WHERE id=$1 AND status<>'partially_received' AND NOT EXISTS(
+		SELECT 1 FROM purchase_items pi WHERE pi.purchase_id=$1 AND pi.received_quantity_milli>COALESCE((SELECT sum(ri.quantity_milli) FROM return_items ri JOIN return_transactions rt ON rt.id=ri.return_id WHERE rt.source_id=$1 AND ri.source_item_id=pi.id),0))`, purchaseID); e != nil {
 		return "", 0, e
 	}
 	if e = tx.Commit(ctx); e != nil {
 		return "", 0, e
 	}
 	return returnID, total, nil
+}
+
+// ReturnRefund mengembalikan uang yang diterima untuk satu retur pembelian.
+func (r *Repository) ReturnRefund(ctx context.Context, storeID, returnID string) (int64, error) {
+	var amount int64
+	err := r.db.QueryRow(ctx, `SELECT COALESCE(sum(amount),0)::bigint FROM payments WHERE store_id=$1 AND direction='in' AND reference='purchase-return:'||$2`, storeID, returnID).Scan(&amount)
+	return amount, err
+}
+
+// Cancel membatalkan pesanan yang belum menerima barang maupun pembayaran.
+func (r *Repository) Cancel(ctx context.Context, storeID, purchaseID string) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var status string
+	var paid int64
+	if err = tx.QueryRow(ctx, `SELECT status,paid_amount FROM purchases WHERE id=$1 AND store_id=$2 FOR UPDATE`, purchaseID, storeID).Scan(&status, &paid); err != nil {
+		return err
+	}
+	if status != "draft" || paid > 0 {
+		return ErrOrderState
+	}
+	if _, err = tx.Exec(ctx, `UPDATE payables SET balance=0,status='cancelled',updated_at=now() WHERE purchase_id=$1`, purchaseID); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE purchases SET status='cancelled' WHERE id=$1`, purchaseID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// Close menutup pesanan yang barangnya hanya datang sebagian: hutang dan total
+// dikurangi nilai yang tidak diterima.
+func (r *Repository) Close(ctx context.Context, storeID, purchaseID string) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var status, supplierID, number, createdBy string
+	var total int64
+	if err = tx.QueryRow(ctx, `SELECT status,total,supplier_id,number,created_by FROM purchases WHERE id=$1 AND store_id=$2 FOR UPDATE`, purchaseID, storeID).Scan(&status, &total, &supplierID, &number, &createdBy); err != nil {
+		return err
+	}
+	if status != "partially_received" {
+		return ErrOrderState
+	}
+	var received int64
+	if err = tx.QueryRow(ctx, `SELECT COALESCE(sum(ri.cost_total),0)::bigint FROM purchase_receipt_items ri JOIN purchase_receipts r ON r.id=ri.receipt_id WHERE r.purchase_id=$1`, purchaseID).Scan(&received); err != nil {
+		return err
+	}
+	if unreceived := total - received; unreceived > 0 {
+		var balance int64
+		err = tx.QueryRow(ctx, `SELECT balance FROM payables WHERE purchase_id=$1 AND status='open' FOR UPDATE`, purchaseID).Scan(&balance)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		reduction := min(balance, unreceived)
+		if reduction > 0 {
+			if _, err = tx.Exec(ctx, `UPDATE payables SET balance=balance-$2,status=CASE WHEN balance=$2 THEN 'paid' ELSE status END,updated_at=now() WHERE purchase_id=$1`, purchaseID, reduction); err != nil {
+				return err
+			}
+		}
+		// Yang sudah dibayar untuk barang yang tidak datang menjadi tagihan ke pemasok.
+		if excess := unreceived - reduction; excess > 0 {
+			if _, err = tx.Exec(ctx, `INSERT INTO supplier_receivables(store_id,supplier_id,original_amount,paid_amount,balance,status,reference_number,description,created_by) VALUES($1,$2,$3,0,$3,'open',$4,$5,$6)`, storeID, supplierID, excess, number, "Kelebihan bayar pembelian "+number+" yang ditutup", createdBy); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err = tx.Exec(ctx, `UPDATE purchases SET total=$2,paid_amount=LEAST(paid_amount,$2),status='received',received_at=now() WHERE id=$1`, purchaseID, received); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// RecomputeDependentMenuCosts menghitung ulang HPP menu yang memakai bahan ini.
+func RecomputeDependentMenuCosts(ctx context.Context, tx pgx.Tx, ingredientProductID string) error {
+	return recomputeDependentMenuCosts(ctx, tx, ingredientProductID)
 }

@@ -2,6 +2,7 @@ package cash
 
 import (
 	"errors"
+	"github.com/jackc/pgx/v5/pgconn"
 	"log/slog"
 	"net/http"
 
@@ -20,15 +21,23 @@ func NewHandler(r *Repository, a *audit.Logger, log *slog.Logger) *Handler {
 	return &Handler{repo: r, audit: a, log: log}
 }
 
+var movementDirections = map[string]string{"income": "in", "capital": "in", "expense": "out", "owner_draw": "out"}
+
 func (h *Handler) Open(c *gin.Context) {
 	var in OpenInput
 	if c.ShouldBindJSON(&in) != nil {
 		httpx.Validation(c, map[string]string{"body": "saldo awal tidak valid"})
 		return
 	}
-	v, e := h.repo.Open(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), in.OpeningAmount)
+	v, e := h.repo.Open(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), *in.OpeningAmount)
 	if e != nil {
-		httpx.Fail(c, http.StatusConflict, "shift_already_open", "perangkat sudah memiliki sif aktif")
+		var pgErr *pgconn.PgError
+		if errors.As(e, &pgErr) && pgErr.Code == "23505" {
+			httpx.Fail(c, http.StatusConflict, "shift_already_open", "perangkat sudah memiliki sif aktif")
+			return
+		}
+		h.logDatabaseError(c, "shift.open", e)
+		httpx.DatabaseError(c, e)
 		return
 	}
 	h.logAudit(c, "shift.open", v.ID, v, "")
@@ -51,7 +60,7 @@ func (h *Handler) Close(c *gin.Context) {
 		httpx.Validation(c, map[string]string{"body": "jumlah kas fisik tidak valid"})
 		return
 	}
-	v, e := h.repo.Close(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), c.Param("id"), in.ActualAmount)
+	v, e := h.repo.Close(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), c.Param("id"), *in.ActualAmount)
 	if e != nil {
 		h.logDatabaseError(c, "shift.close", e)
 		httpx.DatabaseError(c, e)
@@ -65,6 +74,11 @@ func (h *Handler) Movement(c *gin.Context) {
 	var in MovementInput
 	if c.ShouldBindJSON(&in) != nil {
 		httpx.Validation(c, map[string]string{"body": "mutasi kas tidak valid"})
+		return
+	}
+	// Arah mengikuti jenis; hanya koreksi yang bisa dua arah.
+	if want := movementDirections[in.MovementType]; want != "" && want != in.Direction {
+		httpx.Validation(c, map[string]string{"direction": "arah kas tidak sesuai dengan jenis mutasi"})
 		return
 	}
 	v, e := h.repo.AddMovement(c, c.GetString("store_id"), c.GetString("user_id"), in)

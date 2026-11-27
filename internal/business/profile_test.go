@@ -1,7 +1,6 @@
 package business
 
 import (
-	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -35,34 +34,25 @@ func TestProfilesHaveUniqueStarterData(t *testing.T) {
 	}
 }
 
-func TestMigrationsContainEveryBusinessProfile(t *testing.T) {
-	initialSchema, err := os.ReadFile("../../migrations/001_initial_schema.sql")
+// Kategori dan satuan bawaan diisi saat registrasi dari profil Go; skema hanya
+// perlu mengizinkan setiap jenis usaha.
+func TestSchemaAllowsEveryBusinessType(t *testing.T) {
+	schema, err := os.ReadFile("../../migrations/main.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	profileMigration, err := os.ReadFile("../../migrations/004_business_profiles.sql")
-	if err != nil {
-		t.Fatal(err)
+	var constraint string
+	for _, line := range strings.Split(string(schema), "\n") {
+		if strings.Contains(line, "stores_business_type_check") {
+			constraint = line
+		}
 	}
-	initialSQL := string(initialSchema)
-	profileSQL := string(profileMigration)
-
+	if constraint == "" {
+		t.Fatal("constraint stores_business_type_check tidak ada di main.sql")
+	}
 	for _, businessType := range Types() {
-		profile, _ := ProfileFor(businessType)
-		if !strings.Contains(initialSQL, "'"+businessType+"'") || !strings.Contains(profileSQL, "'"+businessType+"'") {
-			t.Fatalf("business type %q is missing from migrations", businessType)
-		}
-		for _, category := range profile.Categories {
-			tuple := fmt.Sprintf("('%s', '%s')", businessType, category)
-			if !strings.Contains(profileSQL, tuple) {
-				t.Fatalf("starter category tuple %s is missing from migration", tuple)
-			}
-		}
-		for _, unit := range profile.Units {
-			tuple := fmt.Sprintf("('%s', '%s', '%s', %t)", businessType, unit.Code, unit.Name, unit.AllowsFraction)
-			if !strings.Contains(profileSQL, tuple) {
-				t.Fatalf("starter unit tuple %s is missing from migration", tuple)
-			}
+		if !strings.Contains(constraint, "'"+businessType+"'") {
+			t.Fatalf("business type %q is not allowed by the schema", businessType)
 		}
 	}
 }

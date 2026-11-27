@@ -2,18 +2,20 @@ package sync
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/google/uuid"
+	"github.com/pos/backend/internal/platform/maintenance"
+	"github.com/pos/backend/internal/platform/parallel"
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pos/backend/internal/auth"
 	"github.com/pos/backend/internal/inventory"
+	"github.com/pos/backend/internal/platform/audit"
 	"github.com/pos/backend/internal/sales"
 )
 
@@ -26,65 +28,28 @@ type Repository struct {
 	db        *pgxpool.Pool
 	sales     *sales.Repository
 	inventory *inventory.Repository
+	audit     *audit.Logger
+	// offlineWindow membatasi seberapa jauh harga offline boleh ditarik mundur.
+	offlineWindow time.Duration
 }
 
-func NewRepository(db *pgxpool.Pool, s *sales.Repository, i *inventory.Repository) *Repository {
-	return &Repository{db, s, i}
+func NewRepository(db *pgxpool.Pool, s *sales.Repository, i *inventory.Repository, a *audit.Logger, offlineWindow time.Duration) *Repository {
+	return &Repository{db, s, i, a, offlineWindow}
 }
-func (r *Repository) Process(ctx context.Context, storeID, userID, deviceID, role string, op Operation) OperationResult {
-	canonical, _ := json.Marshal(op.Payload)
-	sum := sha256.Sum256(canonical)
-	hash := hex.EncodeToString(sum[:])
-	var oldHash, status string
-	var oldResult []byte
-	e := r.db.QueryRow(ctx, `SELECT payload_hash,status,result FROM sync_operations WHERE id=$1 OR device_id=$2 AND device_sequence=$3`, op.ID, deviceID, op.DeviceSequence).Scan(&oldHash, &status, &oldResult)
-	if e == nil {
-		if oldHash != hash {
-			return OperationResult{ID: op.ID, DeviceSequence: op.DeviceSequence, Status: "conflict", ErrorCode: "payload_conflict", Message: "ID atau urutan perangkat telah digunakan dengan payload berbeda"}
-		}
-		var data any
-		_ = json.Unmarshal(oldResult, &data)
-		return OperationResult{ID: op.ID, DeviceSequence: op.DeviceSequence, Status: status, Replayed: true, Data: data}
+
+// priceTime mengembalikan waktu penilaian harga untuk penjualan offline.
+func (r *Repository) priceTime(businessAt, firstSeen time.Time) time.Time {
+	now := time.Now().UTC()
+	// Batas dihitung dari penerimaan pertama agar harga tidak bergeser saat
+	// operasi diulang jauh kemudian.
+	earliest := firstSeen.Add(-r.offlineWindow)
+	switch {
+	case businessAt.IsZero() || businessAt.After(now):
+		return now
+	case businessAt.Before(earliest):
+		return earliest
 	}
-	if !errors.Is(e, pgx.ErrNoRows) {
-		return OperationResult{ID: op.ID, DeviceSequence: op.DeviceSequence, Status: "failed", ErrorCode: "database_error", Message: "gagal membaca status operasi"}
-	}
-	_, e = r.db.Exec(ctx, `INSERT INTO sync_operations(id,store_id,device_id,device_sequence,operation,payload,payload_hash,status) VALUES($1,$2,$3,$4,$5,$6,$7,'processing')`, op.ID, storeID, deviceID, op.DeviceSequence, op.Type, op.Payload, hash)
-	if e != nil {
-		return OperationResult{ID: op.ID, DeviceSequence: op.DeviceSequence, Status: "failed", ErrorCode: "operation_conflict", Message: "operasi sudah diproses"}
-	}
-	var data any
-	var processErr error
-	switch op.Type {
-	case "sale.create":
-		var in sales.CreateInput
-		if processErr = json.Unmarshal(op.Payload, &in); processErr == nil {
-			in.DeviceSequence = op.DeviceSequence
-			in.Approved = role == "owner" || role == "supervisor"
-			var replay bool
-			data, replay, processErr = r.sales.Create(ctx, storeID, userID, deviceID, in)
-			_ = replay
-		}
-	case "inventory.adjust":
-		var in inventory.AdjustmentInput
-		if processErr = json.Unmarshal(op.Payload, &in); processErr == nil {
-			in.ID = op.ID
-			data, processErr = r.inventory.Adjust(ctx, storeID, userID, deviceID, in)
-		}
-	default:
-		processErr = errors.New("unsupported operation")
-	}
-	resultJSON, _ := json.Marshal(data)
-	newStatus := "succeeded"
-	errorCode := ""
-	message := ""
-	if processErr != nil {
-		newStatus = "failed"
-		errorCode = "operation_failed"
-		message = processErr.Error()
-	}
-	_, _ = r.db.Exec(ctx, `UPDATE sync_operations SET status=$2,result=$3,error_code=NULLIF($4,''),processed_at=now() WHERE id=$1`, op.ID, newStatus, resultJSON, errorCode)
-	return OperationResult{ID: op.ID, DeviceSequence: op.DeviceSequence, Status: newStatus, Data: data, ErrorCode: errorCode, Message: message}
+	return businessAt
 }
 
 type pullPosition struct {
@@ -98,6 +63,7 @@ type pullCursor struct {
 	Customers    pullPosition `json:"customers"`
 	Categories   pullPosition `json:"categories"`
 	ProductUnits pullPosition `json:"product_units"`
+	Deleted      pullPosition `json:"deleted"`
 }
 
 const maxUUID = "ffffffff-ffff-ffff-ffff-ffffffffffff"
@@ -110,6 +76,7 @@ func initialPullCursor(since time.Time) pullCursor {
 		Customers:    position,
 		Categories:   position,
 		ProductUnits: position,
+		Deleted:      position,
 	}
 }
 
@@ -125,6 +92,15 @@ func decodePullCursor(raw string) (pullCursor, error) {
 		}
 		if cursor.Watermark.IsZero() {
 			return pullCursor{}, ErrInvalidCursor
+		}
+		// Kursor dari versi lama belum memuat posisi penghapusan.
+		if cursor.Deleted.ID == "" {
+			cursor.Deleted = pullPosition{ID: maxUUID}
+		}
+		for _, position := range []pullPosition{cursor.Products, cursor.Customers, cursor.Categories, cursor.ProductUnits, cursor.Deleted} {
+			if _, err := uuid.Parse(position.ID); err != nil {
+				return pullCursor{}, ErrInvalidCursor
+			}
 		}
 		return cursor, nil
 	}
@@ -163,10 +139,33 @@ func trimSyncRows(rows []map[string]any, limit int) ([]map[string]any, bool) {
 	return rows, hasMore
 }
 
-func (r *Repository) Pull(ctx context.Context, storeID, rawCursor string, limit int) (map[string]any, error) {
+// pullOverlap menarik ulang sedikit data lama: transaksi yang commit setelah
+// watermark diambil masih terbaca pada tarikan berikutnya.
+const pullOverlap = time.Minute
+
+// pullConcurrency membatasi koneksi yang dipakai satu Pull agar beberapa Pull
+// bersamaan tidak menghabiskan pool milik transaksi kasir.
+const pullConcurrency = 4
+
+func (r *Repository) Pull(ctx context.Context, storeID, rawCursor string, limit int, permissions []string) (map[string]any, error) {
 	cursor, err := decodePullCursor(rawCursor)
 	if err != nil {
 		return nil, err
+	}
+	// Penghapusan lama sudah dibersihkan: perangkat harus mulai dari awal.
+	// Tahun 1970 adalah tarikan pertama.
+	seen := cursor.Watermark
+	if !strings.HasPrefix(rawCursor, "v1.") {
+		seen = cursor.Products.Time
+	}
+	if seen.Year() > 1970 && time.Since(seen) > maintenance.TombstoneRetention {
+		return nil, ErrInvalidCursor
+	}
+	// Watermark baru memakai jam database, sumber updated_at.
+	if !strings.HasPrefix(rawCursor, "v1.") {
+		if err = r.db.QueryRow(ctx, `SELECT now()`).Scan(&cursor.Watermark); err != nil {
+			return nil, err
+		}
 	}
 	if limit < 1 {
 		limit = 200
@@ -175,51 +174,56 @@ func (r *Repository) Pull(ctx context.Context, storeID, rawCursor string, limit 
 		limit = 500
 	}
 	queryLimit := limit + 1
+	var products, customers, categories, productUnits, deleted, units, priceRules, stores []map[string]any
+	var productsMore, customersMore, categoriesMore, productUnitsMore, deletedMore bool
+	watermark := cursor.Watermark
 
-	products, err := rowsToMaps(ctx, r.db, `
+	// Tiap pekerjaan hanya menulis variabel dan posisi kursornya sendiri.
+	paged := func(out *[]map[string]any, more *bool, position *pullPosition, query string) func(context.Context) error {
+		return func(ctx context.Context) error {
+			rows, err := rowsToMaps(ctx, r.db, query, storeID, position.Time, position.ID, watermark, queryLimit)
+			if err != nil {
+				return err
+			}
+			*out, *more = trimSyncRows(rows, limit)
+			*position = advancePosition(*position, *out)
+			return nil
+		}
+	}
+	list := func(out *[]map[string]any, query string, args ...any) func(context.Context) error {
+		return func(ctx context.Context) (err error) {
+			*out, err = rowsToMaps(ctx, r.db, query, args...)
+			return err
+		}
+	}
+	err = parallel.Run(ctx, pullConcurrency,
+		paged(&products, &productsMore, &cursor.Products, `
 SELECT id,category_id,base_unit_id,sku,barcode,name,brand,product_kind,metadata,
-       minimum_stock_milli,track_batch,status,version,updated_at
+       minimum_stock_milli,track_batch,status,version,updated_at,
+       CASE WHEN image_key='' THEN '' ELSE '/api/v1/products/'||id||'/image?v='||md5(image_key) END AS image_url
 FROM products
 WHERE store_id=$1
   AND (updated_at,id) > ($2,$3::uuid)
   AND updated_at <= $4
 ORDER BY updated_at,id
-LIMIT $5`, storeID, cursor.Products.Time, cursor.Products.ID, cursor.Watermark, queryLimit)
-	if err != nil {
-		return nil, err
-	}
-	products, productsMore := trimSyncRows(products, limit)
-	cursor.Products = advancePosition(cursor.Products, products)
-
-	customers, err := rowsToMaps(ctx, r.db, `
+LIMIT $5`),
+		paged(&customers, &customersMore, &cursor.Customers, `
 SELECT id,code,name,phone,address,credit_limit,blocked,status,version,updated_at
 FROM customers
 WHERE store_id=$1
   AND (updated_at,id) > ($2,$3::uuid)
   AND updated_at <= $4
 ORDER BY updated_at,id
-LIMIT $5`, storeID, cursor.Customers.Time, cursor.Customers.ID, cursor.Watermark, queryLimit)
-	if err != nil {
-		return nil, err
-	}
-	customers, customersMore := trimSyncRows(customers, limit)
-	cursor.Customers = advancePosition(cursor.Customers, customers)
-
-	categories, err := rowsToMaps(ctx, r.db, `
+LIMIT $5`),
+		paged(&categories, &categoriesMore, &cursor.Categories, `
 SELECT id,name,status,version,updated_at
 FROM categories
 WHERE store_id=$1
   AND (updated_at,id) > ($2,$3::uuid)
   AND updated_at <= $4
 ORDER BY updated_at,id
-LIMIT $5`, storeID, cursor.Categories.Time, cursor.Categories.ID, cursor.Watermark, queryLimit)
-	if err != nil {
-		return nil, err
-	}
-	categories, categoriesMore := trimSyncRows(categories, limit)
-	cursor.Categories = advancePosition(cursor.Categories, categories)
-
-	productUnits, err := rowsToMaps(ctx, r.db, `
+LIMIT $5`),
+		paged(&productUnits, &productUnitsMore, &cursor.ProductUnits, `
 SELECT pu.id,pu.product_id,pu.unit_id,pu.barcode,pu.conversion_factor_milli,
        pu.sale_price,pu.sale_price_general,pu.sale_price_reseller,pu.sale_price_agent,
        pu.purchase_price,pu.is_default_sale,pu.version,pu.updated_at
@@ -228,28 +232,38 @@ WHERE pu.store_id=$1
   AND (pu.updated_at,pu.id) > ($2,$3::uuid)
   AND pu.updated_at <= $4
 ORDER BY pu.updated_at,pu.id
-LIMIT $5`, storeID, cursor.ProductUnits.Time, cursor.ProductUnits.ID, cursor.Watermark, queryLimit)
+LIMIT $5`),
+		paged(&deleted, &deletedMore, &cursor.Deleted, `SELECT id,entity,entity_id,deleted_at AS updated_at FROM sync_tombstones
+WHERE store_id=$1 AND (deleted_at,id) > ($2,$3::uuid) AND deleted_at <= $4
+ORDER BY deleted_at,id LIMIT $5`),
+		list(&units, `SELECT id,code,name,allows_fraction FROM units WHERE store_id=$1 ORDER BY code`, storeID),
+		// Aturan harga yang masih relevan untuk transaksi offline.
+		list(&priceRules, `SELECT pr.id::text AS id,pr.product_unit_id::text AS product_unit_id,pr.minimum_quantity_milli,pr.price,pr.effective_from,pr.effective_until
+FROM price_rules pr JOIN product_units pu ON pu.id=pr.product_unit_id
+WHERE pu.store_id=$1 AND (pr.effective_until IS NULL OR pr.effective_until>$2)
+ORDER BY pr.product_unit_id,pr.minimum_quantity_milli,pr.effective_from`, storeID, time.Now().UTC().Add(-r.offlineWindow)),
+		list(&stores, `SELECT id,name,address,phone,timezone,receipt_footer,allow_negative_stock,require_debt_approval,discount_approval_threshold_bps,debt_approval_threshold,version,updated_at,CASE WHEN logo_key='' THEN '' ELSE '/api/v1/admin/store/logo?v='||md5(logo_key) END AS logo_url FROM stores WHERE id=$1`, storeID),
+	)
 	if err != nil {
 		return nil, err
 	}
-	productUnits, productUnitsMore := trimSyncRows(productUnits, limit)
-	cursor.ProductUnits = advancePosition(cursor.ProductUnits, productUnits)
 
-	units, err := rowsToMaps(ctx, r.db, `SELECT id,code,name,allows_fraction FROM units WHERE store_id=$1 ORDER BY code`, storeID)
-	if err != nil {
-		return nil, err
+	// S18: data hanya dikirim sesuai izin pengguna.
+	if !auth.HasPermission(permissions, "customer.read") {
+		customers, customersMore = []map[string]any{}, false
 	}
-	stores, err := rowsToMaps(ctx, r.db, `SELECT id,name,address,phone,timezone,receipt_footer,allow_negative_stock,require_debt_approval,discount_approval_threshold_bps,debt_approval_threshold,version,updated_at FROM stores WHERE id=$1`, storeID)
-	if err != nil {
-		return nil, err
+	if !auth.HasPermission(permissions, "product.manage") && !auth.HasPermission(permissions, "purchase.manage") {
+		for _, row := range productUnits {
+			row["purchase_price"] = int64(0)
+		}
 	}
 	var store map[string]any
 	if len(stores) > 0 {
 		store = stores[0]
 	}
 
-	hasMore := productsMore || customersMore || categoriesMore || productUnitsMore
-	nextCursor := cursor.Watermark.Add(-time.Microsecond).Format(time.RFC3339Nano)
+	hasMore := productsMore || customersMore || categoriesMore || productUnitsMore || deletedMore
+	nextCursor := cursor.Watermark.Add(-pullOverlap).UTC().Format(time.RFC3339Nano)
 	if hasMore {
 		nextCursor, err = encodePullCursor(cursor)
 		if err != nil {
@@ -265,6 +279,8 @@ LIMIT $5`, storeID, cursor.ProductUnits.Time, cursor.ProductUnits.ID, cursor.Wat
 		"product_units": productUnits,
 		"categories":    categories,
 		"units":         units,
+		"price_rules":   priceRules,
+		"deleted":       deleted,
 		"customers":     customers,
 	}, nil
 }
@@ -284,6 +300,10 @@ func rowsToMaps(ctx context.Context, db *pgxpool.Pool, sql string, args ...any) 
 		}
 		row := map[string]any{}
 		for i, f := range fields {
+			// pgx memberi uuid sebagai [16]byte; klien (dan kursor) butuh teks.
+			if id, ok := values[i].([16]byte); ok {
+				values[i] = uuid.UUID(id).String()
+			}
 			row[string(f.Name)] = values[i]
 		}
 		out = append(out, row)
@@ -291,5 +311,5 @@ func rowsToMaps(ctx context.Context, db *pgxpool.Pool, sql string, args ...any) 
 	return out, rows.Err()
 }
 func (r *Repository) DeviceHealth(ctx context.Context, storeID string) ([]map[string]any, error) {
-	return rowsToMaps(ctx, r.db, `SELECT id,code,name,status,last_sequence,last_sync_at,created_at FROM devices WHERE store_id=$1 ORDER BY name`, storeID)
+	return rowsToMaps(ctx, r.db, `SELECT id::text AS id,code,name,status,last_sequence,last_sync_at,created_at FROM devices WHERE store_id=$1 ORDER BY name`, storeID)
 }

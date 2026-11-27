@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"github.com/pos/backend/internal/platform/audit"
 	"github.com/pos/backend/internal/platform/httpx"
@@ -67,6 +68,10 @@ func (h *Handler) CreateOpname(c *gin.Context) {
 		return
 	}
 	id, e := h.repo.CreateOpname(c, c.GetString("store_id"), c.GetString("user_id"), in.Notes, in.Items)
+	if errors.Is(e, ErrInvalidMovement) {
+		httpx.Fail(c, http.StatusUnprocessableEntity, "invalid_stock_movement", "produk tidak berstok atau bukan milik toko ini")
+		return
+	}
 	if e != nil {
 		httpx.DatabaseError(c, e)
 		return
@@ -74,8 +79,39 @@ func (h *Handler) CreateOpname(c *gin.Context) {
 	h.audit.Write(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), "opname.create", "stock_opname", id, nil, in, in.Notes, c.GetString("request_id"))
 	httpx.Created(c, gin.H{"id": id, "status": "draft"})
 }
+func (h *Handler) SetOpnameItems(c *gin.Context) {
+	var in struct {
+		Items []OpnameItemInput `json:"items" binding:"required,min=1,dive"`
+	}
+	if c.ShouldBindJSON(&in) != nil {
+		httpx.Validation(c, map[string]string{"items": "hasil hitung stok tidak valid"})
+		return
+	}
+	if _, err := uuid.Parse(c.Param("id")); err != nil {
+		httpx.Fail(c, http.StatusNotFound, "not_found", "data tidak ditemukan")
+		return
+	}
+	if e := h.repo.SetOpnameItems(c, c.GetString("store_id"), c.Param("id"), in.Items); e != nil {
+		if errors.Is(e, ErrInvalidMovement) {
+			httpx.Fail(c, http.StatusUnprocessableEntity, "invalid_stock_movement", "jumlah pecahan tidak diizinkan untuk satuan ini")
+			return
+		}
+		httpx.DatabaseError(c, e)
+		return
+	}
+	h.audit.Write(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), "opname.count", "stock_opname", c.Param("id"), nil, in, "", c.GetString("request_id"))
+	httpx.OK(c, gin.H{"id": c.Param("id"), "status": "draft"})
+}
 func (h *Handler) ConfirmOpname(c *gin.Context) {
 	e := h.repo.ConfirmOpname(c, c.GetString("store_id"), c.GetString("user_id"), c.GetString("device_id"), c.Param("id"))
+	if errors.Is(e, ErrOpnameOutdated) {
+		httpx.Fail(c, http.StatusConflict, "opname_outdated", "produk sudah disesuaikan opname lain; isi ulang hasil hitung")
+		return
+	}
+	if errors.Is(e, ErrNegativeStock) {
+		httpx.Fail(c, http.StatusConflict, "insufficient_stock", "stok tidak mencukupi untuk menerapkan selisih opname")
+		return
+	}
 	if e != nil {
 		httpx.DatabaseError(c, e)
 		return

@@ -351,7 +351,7 @@ func runChecks(v *verifier, r persistedRecords) error {
 	if err := v.check("Toko dan profil Kafe & Restoran", `SELECT EXISTS(SELECT 1 FROM stores WHERE id=$1 AND business_type='cafe_restaurant')`, storeID); err != nil {
 		return err
 	}
-	if err := v.check("Akun pemilik gustian tetap aktif", `SELECT EXISTS(SELECT 1 FROM users u JOIN roles ro ON ro.id=u.role_id WHERE u.id=$1 AND u.store_id=$2 AND u.status='active' AND ro.code='owner')`, ownerID, storeID); err != nil {
+	if err := v.check("Akun pemilik tetap aktif", `SELECT EXISTS(SELECT 1 FROM users u JOIN roles ro ON ro.id=u.role_id WHERE u.id=$1 AND u.store_id=$2 AND u.status='active' AND ro.code='owner')`, ownerID, storeID); err != nil {
 		return err
 	}
 	if err := v.check("Perangkat login pengujian tersimpan", `SELECT EXISTS(SELECT 1 FROM devices WHERE store_id=$1 AND code=$2 AND status='active')`, storeID, r.LoginDevice.DeviceCode); err != nil {
@@ -360,7 +360,7 @@ func runChecks(v *verifier, r persistedRecords) error {
 
 	for _, key := range []string{"cashier", "barista"} {
 		user := r.Users[key]
-		if err := v.check("Akun "+key+" tersimpan pada toko dan berperan kasir", `SELECT EXISTS(SELECT 1 FROM users u JOIN roles ro ON ro.id=u.role_id WHERE u.id=$1 AND u.store_id=$2 AND lower(u.username)=lower($3) AND u.status='active' AND ro.code='cashier')`, user.ID, storeID, user.Username); err != nil {
+		if err := v.check("Akun "+key+" tersimpan sebagai kasir dan sudah dinonaktifkan", `SELECT EXISTS(SELECT 1 FROM users u JOIN roles ro ON ro.id=u.role_id WHERE u.id=$1 AND u.store_id=$2 AND lower(u.username)=lower($3) AND u.status='inactive' AND ro.code='cashier')`, user.ID, storeID, user.Username); err != nil {
 			return err
 		}
 		employee := r.Employees[key]

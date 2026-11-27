@@ -13,6 +13,8 @@ type User struct {
 	Status       string     `json:"status"`
 	Permissions  []string   `json:"permissions"`
 	LockedUntil  *time.Time `json:"-"`
+	// SessionVersion ikut ditandatangani di token.
+	SessionVersion int `json:"-"`
 }
 
 type LoginInput struct {

@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+backups/
+*.dump
+*.dump.sha256
+qa-reports/
+tmp/
+bin/
+*.log

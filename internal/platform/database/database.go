@@ -26,6 +26,9 @@ func Open(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	config.MaxConnIdleTime = envDuration("DB_MAX_CONN_IDLE_TIME", 15*time.Minute)
 	config.HealthCheckPeriod = envDuration("DB_HEALTH_CHECK_PERIOD", 30*time.Second)
 
+	timeout := envDuration("DB_STATEMENT_TIMEOUT", 30*time.Second)
+	config.ConnConfig.RuntimeParams["statement_timeout"] = strconv.FormatInt(timeout.Milliseconds(), 10)
+
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("create database pool: %w", err)

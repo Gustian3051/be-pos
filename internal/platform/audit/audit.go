@@ -16,6 +16,8 @@ type Logger struct {
 func New(db *pgxpool.Pool, log *slog.Logger) *Logger { return &Logger{db: db, log: log} }
 
 func (l *Logger) Write(ctx context.Context, storeID, actorID, deviceID, action, objectType, objectID string, before, after any, reason, requestID string) {
+	// Audit tetap ditulis walau klien sudah memutus koneksi.
+	ctx = context.WithoutCancel(ctx)
 	beforeJSON, _ := json.Marshal(before)
 	afterJSON, _ := json.Marshal(after)
 	_, err := l.db.Exec(ctx, `INSERT INTO audit_logs

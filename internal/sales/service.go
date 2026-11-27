@@ -10,6 +10,8 @@ var ErrInsufficientStock = errors.New("insufficient stock")
 var ErrPaymentMismatch = errors.New("payment mismatch")
 var ErrApprovalRequired = errors.New("approval required")
 var ErrConflict = errors.New("conflict")
+var ErrInvalidReference = errors.New("customer or shift does not belong to this store")
+var ErrDebtHasPayments = errors.New("debt already has payments")
 var ErrShiftRequired = errors.New("cash payment requires active shift")
 
 func CalculateBaseQuantity(quantityMilli, conversionFactorMilli int64) (int64, error) {
@@ -33,6 +35,10 @@ func CalculateLine(quantityMilli, unitPrice, discount int64) (int64, error) {
 		return 0, ErrInvalidSale
 	}
 	gross := quantityMilli * unitPrice / 1000
+	// Jumlah sekecil itu akan terjual gratis karena pembulatan.
+	if unitPrice > 0 && gross == 0 {
+		return 0, ErrInvalidSale
+	}
 	if discount > gross {
 		return 0, ErrInvalidSale
 	}
@@ -41,6 +47,10 @@ func CalculateLine(quantityMilli, unitPrice, discount int64) (int64, error) {
 func SumPayments(payments []PaymentInput) int64 {
 	var total int64
 	for _, p := range payments {
+		// -1 tidak pernah sama dengan total yang sah.
+		if p.Amount < 0 || p.Amount > maxPaymentAmount || total > maxPaymentAmount-p.Amount {
+			return -1
+		}
 		total += p.Amount
 	}
 	return total

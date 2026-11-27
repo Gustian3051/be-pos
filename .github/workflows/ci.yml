@@ -23,6 +23,16 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres -d warungkasir_test"
           --health-interval 5s --health-timeout 3s --health-retries 10
+      rustfs:
+        image: rustfs/rustfs:1.0.7
+        env:
+          RUSTFS_ACCESS_KEY: ci-access-key
+          RUSTFS_SECRET_KEY: ci-secret-key-123456
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -fsS http://127.0.0.1:9000/health"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/warungkasir_test?sslmode=disable
       JWT_SECRET: 12345678901234567890123456789012
@@ -33,10 +43,23 @@ jobs:
           go-version: "1.25.x"
           cache: true
       - run: go mod download
-      - run: go install github.com/swaggo/swag/cmd/swag@v1.16.4
+      - run: go install github.com/swaggo/swag/cmd/swag@v1.16.6
       - run: swag init -g cmd/api/main.go -o docs --parseInternal --outputTypes go,json,yaml
+      - name: Dokumentasi yang di-commit harus mutakhir
+        run: git diff --exit-code -- docs
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      - run: go test ./... -race -coverprofile=coverage.out
+      - name: Migrasi dari kosong dan dijalankan ulang
+        run: |
+          go run ./cmd/migrate
+          go run ./cmd/migrate
+      - name: Test termasuk integrasi database (seed dijalankan dua kali)
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/warungkasir_test?sslmode=disable
+          TEST_STORAGE_ENDPOINT: localhost:9000
+          TEST_STORAGE_ACCESS_KEY: ci-access-key
+          TEST_STORAGE_SECRET_KEY: ci-secret-key-123456
+        run: go test ./... -race -coverprofile=coverage.out
       - run: node --check ./scripts/qa-cafe-restaurant.mjs
       - run: go build ./cmd/api ./cmd/migrate ./cmd/qa-db-verify
+      - run: docker build .

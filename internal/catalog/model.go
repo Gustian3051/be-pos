@@ -38,6 +38,8 @@ type Product struct {
 	Version           int64           `json:"version"`
 	CreatedAt         time.Time       `json:"created_at"`
 	UpdatedAt         time.Time       `json:"updated_at"`
+	// ImageURL kosong bila produk belum punya foto.
+	ImageURL string `json:"image_url"`
 }
 type ProductUnit struct {
 	ID                    string  `json:"id"`
@@ -91,6 +93,8 @@ type RecipeItemInput struct {
 }
 
 type RecipeInput struct {
+	// Version opsional; bila diisi harus sama dengan versi tersimpan.
+	Version            int64             `json:"version"`
 	YieldQuantityMilli int64             `json:"yield_quantity_milli" binding:"required,gt=0"`
 	Items              []RecipeItemInput `json:"items" binding:"required,min=1,dive"`
 }

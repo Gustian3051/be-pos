@@ -58,9 +58,9 @@ func main() {
 			)`,
 		},
 		{
-			name: "migrasi perbaikan mutasi kas",
+			name: "skema utama diterapkan dengan checksum",
 			query: `SELECT EXISTS(
-				SELECT 1 FROM schema_migrations WHERE version='003_cash_movement_compatibility'
+				SELECT 1 FROM schema_migrations WHERE version='main' AND checksum<>''
 			)`,
 		},
 	}

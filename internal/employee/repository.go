@@ -125,14 +125,12 @@ func requireOpenShiftTx(ctx context.Context, tx pgx.Tx, storeID string, shiftID 
 	if shiftID == nil || *shiftID == "" {
 		return ErrShiftRequired
 	}
-	var ok bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cash_shifts WHERE id=$1 AND store_id=$2 AND status='open')`, *shiftID, storeID).Scan(&ok); err != nil {
-		return err
-	}
-	if !ok {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id FROM cash_shifts WHERE id=$1 AND store_id=$2 AND status='open' FOR SHARE`, *shiftID, storeID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrShiftRequired
 	}
-	return nil
+	return err
 }
 
 func (r *Repository) List(ctx context.Context, storeID, query string, limit, offset int) ([]Employee, error) {
@@ -187,6 +185,11 @@ func (r *Repository) Create(ctx context.Context, storeID string, input EmployeeI
 	if err != nil {
 		return Employee{}, err
 	}
+	if input.Status == "inactive" {
+		if err = disableAccountTx(ctx, tx, storeID, input.UserID); err != nil {
+			return Employee{}, err
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return Employee{}, err
 	}
@@ -204,7 +207,8 @@ func (r *Repository) Update(ctx context.Context, storeID, id string, input Emplo
 	}
 
 	var currentUserID *string
-	if err = tx.QueryRow(ctx, `SELECT user_id FROM employees WHERE id=$1 AND store_id=$2 AND version=$3 FOR UPDATE`, id, storeID, input.Version).Scan(&currentUserID); err != nil {
+	var currentStatus string
+	if err = tx.QueryRow(ctx, `SELECT user_id,status FROM employees WHERE id=$1 AND store_id=$2 AND version=$3 FOR UPDATE`, id, storeID, input.Version).Scan(&currentUserID, &currentStatus); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			var exists bool
 			if checkErr := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM employees WHERE id=$1 AND store_id=$2)`, id, storeID).Scan(&exists); checkErr != nil {
@@ -216,7 +220,12 @@ func (r *Repository) Update(ctx context.Context, storeID, id string, input Emplo
 		}
 		return Employee{}, err
 	}
-	fullName, err := validateEmployeeUserTx(ctx, tx, storeID, &id, currentUserID, input.UserID)
+	var fullName string
+	if currentUserID == nil && input.UserID == nil {
+		err = tx.QueryRow(ctx, `SELECT full_name FROM employees WHERE id=$1`, id).Scan(&fullName)
+	} else {
+		fullName, err = validateEmployeeUserTx(ctx, tx, storeID, &id, currentUserID, input.UserID)
+	}
 	if err != nil {
 		return Employee{}, err
 	}
@@ -237,6 +246,13 @@ func (r *Repository) Update(ctx context.Context, storeID, id string, input Emplo
 		return Employee{}, ErrEmployeeVersionConflict
 	}
 
+	if input.Status == "inactive" && currentStatus != "inactive" {
+		for _, account := range []*string{currentUserID, input.UserID} {
+			if err = disableAccountTx(ctx, tx, storeID, account); err != nil {
+				return Employee{}, err
+			}
+		}
+	}
 	value, err := getEmployee(ctx, tx, storeID, id)
 	if err != nil {
 		return Employee{}, err
@@ -267,12 +283,12 @@ func (r *Repository) Delete(ctx context.Context, storeID, id string) error {
 	if hasSalary {
 		return ErrEmployeeInUse
 	}
-	tag, err := tx.Exec(ctx, `DELETE FROM employees WHERE id=$1 AND store_id=$2`, id, storeID)
-	if err != nil {
+	var userID *string
+	if err = tx.QueryRow(ctx, `DELETE FROM employees WHERE id=$1 AND store_id=$2 RETURNING user_id`, id, storeID).Scan(&userID); err != nil {
 		return err
 	}
-	if tag.RowsAffected() != 1 {
-		return pgx.ErrNoRows
+	if err = disableAccountTx(ctx, tx, storeID, userID); err != nil {
+		return err
 	}
 	return tx.Commit(ctx)
 }
@@ -387,4 +403,23 @@ func uniqueViolation(err error) bool {
 
 func (r *Repository) DeleteSalary(ctx context.Context, storeID, employeeID, salaryID string) error {
 	return ErrSalaryLocked
+}
+
+// EditableFields mengembalikan data karyawan yang dapat diubah, tanpa versi.
+func (r *Repository) EditableFields(ctx context.Context, storeID, id string) (employeeRequest, error) {
+	var v employeeRequest
+	err := r.db.QueryRow(ctx, `SELECT user_id::text,position,phone,to_char(hire_date,'YYYY-MM-DD'),salary_type,salary_rate,status FROM employees WHERE id=$1 AND store_id=$2`, id, storeID).Scan(&v.UserID, &v.Position, &v.Phone, &v.HireDate, &v.SalaryType, &v.SalaryRate, &v.Status)
+	return v, err
+}
+
+// disableAccountTx menutup akses akun karyawan yang tidak lagi bekerja.
+func disableAccountTx(ctx context.Context, tx pgx.Tx, storeID string, userID *string) error {
+	if userID == nil {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `UPDATE users SET status='inactive' WHERE id=$1 AND store_id=$2 AND status<>'inactive'`, *userID, storeID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE refresh_tokens SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL`, *userID)
+	return err
 }

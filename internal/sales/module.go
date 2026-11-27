@@ -11,7 +11,7 @@ func Register(r *gin.Engine, db *pgxpool.Pool, auditLog *audit.Logger, tokens *a
 	repo := NewRepository(db)
 	h := NewHandler(repo, auditLog)
 	g := r.Group("/api/v1/sales")
-	g.Use(auth.RequireAuth(tokens))
+	g.Use(auth.RequireAuth(tokens), auth.HideCosts())
 	g.GET("", auth.RequirePermission("sale.read"), h.List)
 	g.GET("/:id", auth.RequirePermission("sale.read"), h.Get)
 	g.GET("/:id/receipt", auth.RequirePermission("sale.read"), h.Receipt)

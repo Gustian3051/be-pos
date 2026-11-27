@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: WarungKasir Backend API
-  version: 1.0.0
+  version: 2.0.0
   description: API POS multi-usaha untuk toko sembako, kafe/restoran, apotek, toko bangunan, toko mebel, serta bengkel dan sparepart. Nilai uang adalah integer Rupiah dan kuantitas memakai skala per seribu.
 servers:
   - url: http://localhost:8080/api/v1
@@ -61,6 +61,7 @@ paths:
     get: {tags: [Catalog], summary: Daftar kategori, responses: {'200': {$ref: '#/components/responses/Success'}}}
     post: {tags: [Catalog], summary: Tambah kategori, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}}}
   /categories/{id}:
+    delete: {tags: [Catalog], summary: "Hapus kategori yang belum dipakai", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
     put:
       tags: [Catalog]
       summary: Ubah kategori dengan optimistic version
@@ -119,6 +120,7 @@ paths:
     get: {tags: [Customer Debt], summary: Daftar pelanggan, responses: {'200': {$ref: '#/components/responses/Success'}}}
     post: {tags: [Customer Debt], summary: Tambah pelanggan, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}}}
   /customers/{id}:
+    delete: {tags: [Customer Debt], summary: "Hapus pelanggan tanpa riwayat", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
     put: {tags: [Customer Debt], summary: Ubah pelanggan batas utang atau blokir, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /receivables:
     get: {tags: [Customer Debt], summary: Piutang dan filter jatuh tempo, responses: {'200': {$ref: '#/components/responses/Success'}}}
@@ -130,6 +132,7 @@ paths:
     get: {tags: [Purchasing], summary: Daftar pemasok, responses: {'200': {$ref: '#/components/responses/Success'}}}
     post: {tags: [Purchasing], summary: Tambah pemasok, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}}}
   /suppliers/{id}:
+    delete: {tags: [Purchasing], summary: "Hapus pemasok tanpa riwayat", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
     put: {tags: [Purchasing], summary: Ubah pemasok, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /purchases:
     get: {tags: [Purchasing], summary: Daftar pembelian, responses: {'200': {$ref: '#/components/responses/Success'}}}
@@ -180,7 +183,7 @@ paths:
         - name: type
           in: path
           required: true
-          schema: {type: string, enum: [sales, products, inventory, receivables, payables]}
+          schema: {type: string, enum: [sales, products, inventory, receivables, payables, inventory-movements]}
       responses: {'200': {description: File CSV, content: {text/csv: {schema: {type: string}}}}}
   /sync/push:
     post: {tags: [Sync], summary: Push batch operasi idempoten, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}, '207': {$ref: '#/components/responses/Success'}}}
@@ -208,6 +211,7 @@ paths:
     get: {tags: [Employees & Payroll], summary: Daftar karyawan khusus pemilik, responses: {'200': {$ref: '#/components/responses/Success'}}}
     post: {tags: [Employees & Payroll], summary: Hubungkan akun dan buat kode karyawan otomatis, requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'201': {$ref: '#/components/responses/Success'}, '409': {$ref: '#/components/responses/Error'}}}
   /employees/{id}:
+    delete: {tags: [Employees & Payroll], summary: "Hapus karyawan dan nonaktifkan akunnya", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
     put: {tags: [Employees & Payroll], summary: Ubah akun terkait status dan sistem gaji karyawan, parameters: [{$ref: '#/components/parameters/ID'}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
   /employees/{id}/salaries:
     get: {tags: [Employees & Payroll], summary: Riwayat pembayaran gaji karyawan, parameters: [{$ref: '#/components/parameters/ID'}], responses: {'200': {$ref: '#/components/responses/Success'}}}
@@ -215,11 +219,51 @@ paths:
   /employees/{id}/salaries/{salary_id}:
     delete:
       tags: [Employees & Payroll]
-      summary: Hapus catatan pembayaran gaji yang salah
+      summary: Catatan gaji bersifat tetap; permintaan hapus ditolak (salary_locked)
       parameters:
         - {$ref: '#/components/parameters/ID'}
         - {name: salary_id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses: {'204': {description: Berhasil}}
+      responses: {'409': {$ref: '#/components/responses/Error'}}
+  /auth/bootstrap:
+    post: {tags: [Auth], summary: "Alias lama pendaftaran toko dan pemilik", responses: {'201': {$ref: '#/components/responses/Success'}}}
+  /units/{id}:
+    delete: {tags: [Catalog], summary: "Hapus satuan yang belum dipakai", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
+    put: {tags: [Catalog], summary: "Ubah satuan toko", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /products/{id}/recipe:
+    put: {tags: [Catalog], summary: "Simpan komposisi resep menu", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
+    get: {tags: [Catalog], summary: "Komposisi resep menu", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /product-units/{unit_id}:
+    delete: {tags: [Catalog], summary: "Hapus satuan produk selain satuan dasar", parameters: [{name: unit_id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
+    put: {tags: [Catalog], summary: "Ubah satuan produk; field yang tidak dikirim dipertahankan", parameters: [{name: unit_id, in: path, required: true, schema: {type: string, format: uuid}}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /purchases/{id}:
+    get: {tags: [Purchasing], summary: "Detail pembelian", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /purchases/{id}/cancel:
+    post: {tags: [Purchasing], summary: "Batalkan pesanan yang belum diterima dan belum dibayar", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /purchases/{id}/close:
+    post: {tags: [Purchasing], summary: "Tutup pesanan yang diterima sebagian", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /inventory/opnames/{id}/items:
+    put: {tags: [Inventory], summary: "Isi hasil hitung stok pada draft opname", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /admin/devices/{id}/approve:
+    post: {tags: [Administration], summary: "Setujui komputer kasir yang menunggu persetujuan", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
+  /reports/inventory-overview:
+    get: {tags: [Reports], summary: "Ringkasan stok", responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /reports/inventory-movements:
+    get: {tags: [Reports], summary: "Mutasi stok non-penjualan", responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /reports/prices:
+    get: {tags: [Reports], summary: "Daftar harga jual", responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /admin/devices/{id}/restore:
+    post: {tags: [Administration], summary: "Pulihkan komputer kasir yang dicabut", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
+  /price-rules/{id}:
+    delete: {tags: [Catalog], summary: "Hapus aturan harga", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
+    put: {tags: [Catalog], summary: "Ubah aturan harga", parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], requestBody: {$ref: '#/components/requestBodies/JSONBody'}, responses: {'200': {$ref: '#/components/responses/Success'}}}
+  /products/{id}/image:
+    get: {tags: [Catalog], summary: Unduh foto produk, parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'200': {description: 'Berkas gambar', content: {image/*: {schema: {type: string, format: binary}}}}, '404': {$ref: '#/components/responses/Error'}}}
+    put: {tags: [Catalog], summary: 'Unggah foto produk (JPEG, PNG, WebP)', parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], requestBody: {required: true, content: {multipart/form-data: {schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}}}}, responses: {'200': {$ref: '#/components/responses/Success'}, '413': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}}
+    delete: {tags: [Catalog], summary: Hapus foto produk, parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Berhasil}}}
+  /admin/store/logo:
+    get: {tags: [Administration], summary: Unduh logo toko, responses: {'200': {description: 'Berkas gambar', content: {image/*: {schema: {type: string, format: binary}}}}, '404': {$ref: '#/components/responses/Error'}}}
+    put: {tags: [Administration], summary: 'Unggah logo toko (JPEG, PNG, WebP)', requestBody: {required: true, content: {multipart/form-data: {schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}}}}, responses: {'200': {$ref: '#/components/responses/Success'}, '413': {$ref: '#/components/responses/Error'}, '503': {$ref: '#/components/responses/Error'}}}
+    delete: {tags: [Administration], summary: Hapus logo toko, responses: {'204': {description: Berhasil}}}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -269,7 +313,7 @@ components:
           example: grocery
         username: {type: string, minLength: 3, maxLength: 80, example: pemilik}
         full_name: {type: string, maxLength: 150, example: Pemilik Warung}
-        password: {type: string, format: password, minLength: 12, maxLength: 128, example: rahasia-kuat-123}
+        password: {type: string, format: password, minLength: 12, maxLength: 72, example: rahasia-kuat-123}
     LoginRequest:
       type: object
       required: [username, password]

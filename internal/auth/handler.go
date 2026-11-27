@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -53,6 +54,8 @@ func (h *Handler) Register(c *gin.Context) {
 	httpx.Created(c, user)
 }
 
+const maxPasswordBytes = 72
+
 func normalizeAndValidateRegisterInput(in *RegisterInput) map[string]string {
 	in.StoreName = strings.TrimSpace(in.StoreName)
 	in.BusinessType = business.NormalizeType(in.BusinessType)
@@ -84,8 +87,8 @@ func normalizeAndValidateRegisterInput(in *RegisterInput) map[string]string {
 	if len(in.Password) < 12 {
 		fields["password"] = "kata sandi wajib diisi minimal 12 karakter"
 	}
-	if len(in.Password) > 128 {
-		fields["password"] = "kata sandi maksimal 128 karakter"
+	if len(in.Password) > maxPasswordBytes {
+		fields["password"] = "kata sandi maksimal 72 byte"
 	}
 	return fields
 }
@@ -109,7 +112,17 @@ func (h *Handler) Login(c *gin.Context) {
 			code = "account_locked"
 			status = http.StatusLocked
 		}
-		httpx.Fail(c, status, code, "nama pengguna, kata sandi, atau status akun tidak valid")
+		message := "nama pengguna, kata sandi, atau status akun tidak valid"
+		switch {
+		case errors.Is(err, ErrDeviceRevoked):
+			status, code, message = http.StatusForbidden, "device_revoked", "komputer kasir ini sudah dicabut aksesnya"
+		case errors.Is(err, ErrDevicePending):
+			status, code, message = http.StatusForbidden, "device_pending", "komputer kasir baru menunggu persetujuan pemilik toko"
+		case !errors.Is(err, ErrInvalidCredentials) && !errors.Is(err, ErrInactive) && !errors.Is(err, ErrLocked):
+			slog.Error("login_failed", "request_id", c.GetString("request_id"), "error", err)
+			status, code, message = http.StatusInternalServerError, "internal_error", "terjadi kesalahan pada server"
+		}
+		httpx.Fail(c, status, code, message)
 		return
 	}
 	h.audit.Write(c, result.User.StoreID, result.User.ID, deviceID, "auth.login", "user", result.User.ID, nil, map[string]any{"success": true}, "", c.GetString("request_id"))
@@ -160,7 +173,10 @@ func (h *Handler) Logout(c *gin.Context) {
 		httpx.Validation(c, map[string]string{"refresh_token": "wajib diisi"})
 		return
 	}
-	_ = h.repo.RevokeRefresh(c, HashRefreshToken(in.RefreshToken))
+	if err := h.repo.RevokeRefresh(c, HashRefreshToken(in.RefreshToken)); err != nil {
+		httpx.DatabaseError(c, err)
+		return
+	}
 	httpx.NoContent(c)
 }
 

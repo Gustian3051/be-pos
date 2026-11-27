@@ -28,6 +28,10 @@ type CreateInput struct {
 	DueDate             *time.Time     `json:"due_date"`
 	BusinessAt          time.Time      `json:"business_at"`
 	Approved            bool           `json:"-"`
+	// PriceAt diisi server untuk penjualan offline; nol berarti harga sekarang.
+	PriceAt time.Time `json:"-"`
+	// Offline diisi server untuk transaksi dari sinkronisasi.
+	Offline bool `json:"-"`
 }
 type Sale struct {
 	ID                  string    `json:"id"`
@@ -82,11 +86,14 @@ type ReturnItemInput struct {
 	QuantityMilli int64  `json:"quantity_milli" binding:"required,gt=0"`
 }
 type ReturnInput struct {
+	// ID dari klien membuat retur aman dikirim ulang.
+	ID           string            `json:"id" binding:"omitempty,uuid"`
 	Items        []ReturnItemInput `json:"items" binding:"required,min=1,dive"`
 	Reason       string            `json:"reason" binding:"required,min=3,max=500"`
 	RefundMethod string            `json:"refund_method" binding:"required,oneof=cash transfer qris debt other"`
 	ShiftID      *string           `json:"shift_id"`
 }
 type VoidInput struct {
-	Reason string `json:"reason" binding:"required,min=3,max=500"`
+	Reason  string  `json:"reason" binding:"required,min=3,max=500"`
+	ShiftID *string `json:"shift_id"`
 }

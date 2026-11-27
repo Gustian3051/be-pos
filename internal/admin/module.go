@@ -19,5 +19,7 @@ func Register(r *gin.Engine, db *pgxpool.Pool, a *audit.Logger, t *auth.TokenMan
 	g.GET("/store", h.Store)
 	g.PUT("/store", auth.RequirePermission("store.manage"), h.UpdateStore)
 	g.POST("/devices/:id/revoke", auth.RequirePermission("device.manage"), h.RevokeDevice)
+	g.POST("/devices/:id/approve", auth.RequirePermission("device.manage"), h.ApproveDevice)
+	g.POST("/devices/:id/restore", auth.RequirePermission("device.manage"), h.RestoreDevice)
 	g.GET("/audit-logs", auth.RequirePermission("audit.read"), h.Audit)
 }

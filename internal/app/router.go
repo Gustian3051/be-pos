@@ -1,6 +1,8 @@
 package app
 
 import (
+	"github.com/pos/backend/internal/media"
+	"github.com/pos/backend/internal/platform/storage"
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
@@ -21,8 +23,11 @@ import (
 
 func NewRouter(deps Dependencies) *gin.Engine {
 	r := NewFoundationRouter(deps)
-	r.GET("/swagger", func(c *gin.Context) { c.Redirect(302, "/swagger/index.html") })
-	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	// Peta API tidak dibuka di produksi.
+	if deps.Config.Environment != "production" {
+		r.GET("/swagger", func(c *gin.Context) { c.Redirect(302, "/swagger/index.html") })
+		r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	}
 	authModule := auth.Register(r, deps.Config, deps.DB, deps.Audit)
 	catalog.Register(r, deps.DB, deps.Audit, authModule.Tokens)
 	inventoryRepo := inventory.Register(r, deps.DB, deps.Audit, authModule.Tokens)
@@ -32,7 +37,16 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	purchase.Register(r, deps.DB, deps.Audit, authModule.Tokens)
 	cash.Register(r, deps.DB, deps.Audit, deps.Log, authModule.Tokens)
 	report.Register(r, deps.DB, authModule.Tokens)
-	syncmodule.Register(r, deps.DB, authModule.Tokens, salesRepo, inventoryRepo)
+	syncmodule.Register(r, deps.DB, authModule.Tokens, salesRepo, inventoryRepo, deps.Audit, deps.Config.OfflineGrantTTL)
 	admin.Register(r, deps.DB, deps.Audit, authModule.Tokens)
+	images, err := storage.New(storage.Config{
+		Endpoint: deps.Config.StorageEndpoint, AccessKey: deps.Config.StorageAccessKey, SecretKey: deps.Config.StorageSecretKey,
+		Bucket: deps.Config.StorageBucket, UseSSL: deps.Config.StorageUseSSL,
+	})
+	if err != nil {
+		// Konfigurasi storage yang salah tidak boleh menghentikan transaksi.
+		deps.Log.Error("storage_disabled", "error", err)
+	}
+	media.Register(r, deps.DB, images, deps.Audit, authModule.Tokens, deps.Config.MaxImageBytes)
 	return r
 }

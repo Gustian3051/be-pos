@@ -21,6 +21,7 @@ type Claims struct {
 	Permissions []string `json:"permissions"`
 	DeviceID    string   `json:"device_id"`
 	TokenUse    string   `json:"token_use"`
+	Session     int      `json:"sv,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -50,19 +51,20 @@ func (m *TokenManager) ResolveActiveSession(ctx context.Context, claims Claims) 
 	}
 	var roleCode, userStatus, deviceStatus string
 	var permissionsJSON []byte
-	err := m.db.QueryRow(ctx, `SELECT r.code,r.permissions,u.status,d.status
+	var sessionVersion int
+	err := m.db.QueryRow(ctx, `SELECT r.code,r.permissions,u.status,d.status,u.session_version
 		FROM users u
 		JOIN roles r ON r.id=u.role_id AND r.store_id=u.store_id
 		JOIN devices d ON d.id=$3 AND d.store_id=u.store_id
 		WHERE u.id=$1 AND u.store_id=$2`, claims.Subject, claims.StoreID, claims.DeviceID).
-		Scan(&roleCode, &permissionsJSON, &userStatus, &deviceStatus)
+		Scan(&roleCode, &permissionsJSON, &userStatus, &deviceStatus, &sessionVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Claims{}, ErrInactiveSession
 	}
 	if err != nil {
 		return Claims{}, err
 	}
-	if userStatus != "active" || deviceStatus != "active" {
+	if userStatus != "active" || deviceStatus != "active" || claims.Session != sessionVersion {
 		return Claims{}, ErrInactiveSession
 	}
 	var permissions []string
@@ -85,7 +87,7 @@ func (m *TokenManager) OfflineGrant(user User, deviceID string) (string, time.Ti
 func (m *TokenManager) sign(user User, deviceID, use string, ttl time.Duration) (string, time.Time, error) {
 	now := time.Now().UTC()
 	expires := now.Add(ttl)
-	claims := Claims{StoreID: user.StoreID, Role: user.RoleCode, Permissions: user.Permissions, DeviceID: deviceID, TokenUse: use,
+	claims := Claims{StoreID: user.StoreID, Role: user.RoleCode, Permissions: user.Permissions, DeviceID: deviceID, TokenUse: use, Session: user.SessionVersion,
 		RegisteredClaims: jwt.RegisteredClaims{Subject: user.ID, Issuer: "warungkasir-api", Audience: jwt.ClaimStrings{"warungkasir"}, IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(expires), ID: randomToken(16)}}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	signed, err := token.SignedString(m.secret)
