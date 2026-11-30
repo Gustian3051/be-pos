@@ -15,51 +15,41 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: warungkasir_test
-          POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d warungkasir_test"
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
           --health-interval 5s --health-timeout 3s --health-retries 10
-      rustfs:
-        image: rustfs/rustfs:1.0.7
-        env:
-          RUSTFS_ACCESS_KEY: ci-access-key
-          RUSTFS_SECRET_KEY: ci-secret-key-123456
-        ports:
-          - 9000:9000
-        options: >-
-          --health-cmd "curl -fsS http://127.0.0.1:9000/health"
-          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/warungkasir_test?sslmode=disable
-      JWT_SECRET: 12345678901234567890123456789012
+      TEST_DATABASE_URL: postgres://pos_owner:pos_owner@localhost:5432/pos?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.25.x"
+          go-version: "1.26.0"
           cache: true
+      - name: Role database (sama dengan infra/db/init-roles.sh)
+        env:
+          PGHOST: localhost
+          PGPASSWORD: postgres
+          POSTGRES_USER: postgres
+          POS_OWNER_PASSWORD: pos_owner
+          POS_APP_PASSWORD: pos_app
+        run: sh infra/db/init-roles.sh
       - run: go mod download
-      - run: go install github.com/swaggo/swag/cmd/swag@v1.16.6
-      - run: swag init -g cmd/api/main.go -o docs --parseInternal --outputTypes go,json,yaml
-      - name: Dokumentasi yang di-commit harus mutakhir
-        run: git diff --exit-code -- docs
+      - name: Dokumentasi Swagger yang di-commit harus mutakhir
+        run: |
+          go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/api/main.go -o docs/swagger --parseInternal --outputTypes go,json,yaml
+          git diff --exit-code -- docs/swagger
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - name: Migrasi dari kosong dan dijalankan ulang
+        env:
+          DATABASE_URL: postgres://pos_owner:pos_owner@localhost:5432/pos?sslmode=disable
         run: |
           go run ./cmd/migrate
           go run ./cmd/migrate
-      - name: Test termasuk integrasi database (seed dijalankan dua kali)
-        env:
-          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/warungkasir_test?sslmode=disable
-          TEST_STORAGE_ENDPOINT: localhost:9000
-          TEST_STORAGE_ACCESS_KEY: ci-access-key
-          TEST_STORAGE_SECRET_KEY: ci-secret-key-123456
-        run: go test ./... -race -coverprofile=coverage.out
-      - run: node --check ./scripts/qa-cafe-restaurant.mjs
-      - run: go build ./cmd/api ./cmd/migrate ./cmd/qa-db-verify
+      - run: go test -race ./...
+      - run: go build ./...
       - run: docker build .

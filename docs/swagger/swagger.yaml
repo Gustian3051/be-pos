@@ -1,0 +1,4159 @@
+basePath: /
+definitions:
+  auth.ChangePasswordRequest:
+    properties:
+      current_password:
+        type: string
+      new_password:
+        type: string
+    type: object
+  auth.CreateUserRequest:
+    properties:
+      display_name:
+        type: string
+      password:
+        type: string
+      role_ids:
+        items:
+          type: string
+        type: array
+      username:
+        type: string
+    type: object
+  auth.LoginRequest:
+    properties:
+      password:
+        type: string
+      username:
+        type: string
+    type: object
+  auth.ResetPasswordRequest:
+    properties:
+      new_password:
+        type: string
+    type: object
+  auth.Role:
+    properties:
+      code:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      permissions:
+        items:
+          type: string
+        type: array
+    type: object
+  auth.RoleRef:
+    properties:
+      code:
+        type: string
+      id:
+        type: string
+    type: object
+  auth.SessionResponse:
+    properties:
+      csrf_token:
+        type: string
+      permissions:
+        items:
+          type: string
+        type: array
+      timezone:
+        type: string
+      user:
+        $ref: '#/definitions/auth.SessionUser'
+    type: object
+  auth.SessionUser:
+    properties:
+      display_name:
+        type: string
+      id:
+        type: string
+      username:
+        type: string
+    type: object
+  auth.UpdateUserRequest:
+    properties:
+      display_name:
+        type: string
+      is_active:
+        type: boolean
+      role_ids:
+        items:
+          type: string
+        type: array
+    type: object
+  auth.User:
+    properties:
+      created_at:
+        type: string
+      display_name:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      roles:
+        items:
+          $ref: '#/definitions/auth.RoleRef'
+        type: array
+      username:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  cashier.CloseRequest:
+    properties:
+      actual_cash_rp:
+        type: string
+      close_note:
+        type: string
+    type: object
+  cashier.Entry:
+    properties:
+      actor_name:
+        type: string
+      amount_rp:
+        type: string
+      cashier_session_id:
+        type: string
+      direction:
+        type: string
+      id:
+        type: string
+      kind:
+        type: string
+      note:
+        type: string
+      number:
+        type: string
+      posted_at:
+        type: string
+      reversed:
+        type: boolean
+      reverses_id:
+        type: string
+    type: object
+  cashier.EntryRequest:
+    properties:
+      amount_rp:
+        type: string
+      cashier_session_id:
+        type: string
+      kind:
+        type: string
+      note:
+        type: string
+    type: object
+  cashier.OpenRequest:
+    properties:
+      opening_cash_rp:
+        type: string
+      register_id:
+        type: string
+    type: object
+  cashier.OpenShift:
+    properties:
+      cashier_name:
+        type: string
+      id:
+        type: string
+      opened_at:
+        type: string
+      register_code:
+        type: string
+    type: object
+  cashier.ReverseRequest:
+    properties:
+      note:
+        type: string
+    type: object
+  cashier.View:
+    properties:
+      actual_cash_rp:
+        type: string
+      close_note:
+        type: string
+      closed_at:
+        type: string
+      expected_cash_rp:
+        type: string
+      id:
+        type: string
+      opened_at:
+        type: string
+      opening_cash_rp:
+        type: string
+      register_id:
+        type: string
+      status:
+        type: string
+      user_id:
+        type: string
+      variance_rp:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  catalog.AddBarcodeRequest:
+    properties:
+      barcode:
+        type: string
+    type: object
+  catalog.Barcode:
+    properties:
+      barcode:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+    type: object
+  catalog.Brand:
+    properties:
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  catalog.BrandRequest:
+    properties:
+      is_active:
+        type: boolean
+      name:
+        type: string
+    type: object
+  catalog.Category:
+    properties:
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      regulatory_class:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  catalog.CategoryRequest:
+    properties:
+      is_active:
+        type: boolean
+      name:
+        type: string
+      regulatory_class:
+        type: string
+    type: object
+  catalog.CreateProductRequest:
+    properties:
+      base_unit_id:
+        type: string
+      brand_id:
+        type: string
+      category_id:
+        type: string
+      inventory_mode:
+        type: string
+      is_active:
+        type: boolean
+      minimum_base_qty:
+        type: string
+      name:
+        type: string
+      packaging_edges:
+        items:
+          $ref: '#/definitions/catalog.PackagingEdgeInput'
+        type: array
+      sku:
+        type: string
+      units:
+        items:
+          $ref: '#/definitions/catalog.ProductUnitInput'
+        type: array
+    type: object
+  catalog.LookupResponse:
+    properties:
+      product:
+        $ref: '#/definitions/catalog.Product'
+      product_unit_id:
+        type: string
+    type: object
+  catalog.MeasureUnit:
+    properties:
+      dimension:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      symbol:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  catalog.PackagingEdge:
+    properties:
+      child_count:
+        example: "0"
+        type: string
+      child_product_unit_id:
+        type: string
+      parent_product_unit_id:
+        type: string
+    type: object
+  catalog.PackagingEdgeInput:
+    properties:
+      child_count:
+        example: "0"
+        type: string
+      child_unit_id:
+        type: string
+      parent_unit_id:
+        type: string
+    type: object
+  catalog.PatchBarcodeRequest:
+    properties:
+      is_active:
+        type: boolean
+    type: object
+  catalog.PatchProductRequest:
+    properties:
+      brand_id:
+        type: string
+      category_id:
+        type: string
+      is_active:
+        type: boolean
+      minimum_base_qty:
+        type: string
+      name:
+        type: string
+      sku:
+        type: string
+    type: object
+  catalog.PriceHistory:
+    properties:
+      changed_at:
+        type: string
+      changed_by:
+        type: string
+      new_price_rp:
+        type: string
+      old_price_rp:
+        type: string
+      price_version:
+        example: "0"
+        type: string
+      reason:
+        type: string
+    type: object
+  catalog.PriceRequest:
+    properties:
+      reason:
+        type: string
+      selling_price_rp:
+        type: string
+    type: object
+  catalog.PriceResponse:
+    properties:
+      barcodes:
+        items:
+          $ref: '#/definitions/catalog.Barcode'
+        type: array
+      below_cost_warning:
+        description: Hanya dikirim kepada pemegang reports.cost.
+        type: boolean
+      factor:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_purchasable:
+        type: boolean
+      is_sellable:
+        type: boolean
+      price_version:
+        example: "0"
+        type: string
+      quantity_step:
+        type: string
+      restricted_packaging_code:
+        type: string
+      selling_price_rp:
+        type: string
+      symbol:
+        type: string
+      unit_id:
+        type: string
+      unit_name:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  catalog.Product:
+    properties:
+      base_unit_id:
+        type: string
+      brand_id:
+        type: string
+      category_id:
+        type: string
+      id:
+        type: string
+      inventory_mode:
+        type: string
+      is_active:
+        type: boolean
+      minimum_base_qty:
+        type: string
+      name:
+        type: string
+      packaging_edges:
+        items:
+          $ref: '#/definitions/catalog.PackagingEdge'
+        type: array
+      regulatory_class:
+        type: string
+      sku:
+        type: string
+      units:
+        items:
+          $ref: '#/definitions/catalog.ProductUnit'
+        type: array
+      version:
+        example: "0"
+        type: string
+    type: object
+  catalog.ProductUnit:
+    properties:
+      barcodes:
+        items:
+          $ref: '#/definitions/catalog.Barcode'
+        type: array
+      factor:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      is_purchasable:
+        type: boolean
+      is_sellable:
+        type: boolean
+      price_version:
+        example: "0"
+        type: string
+      quantity_step:
+        type: string
+      restricted_packaging_code:
+        type: string
+      selling_price_rp:
+        type: string
+      symbol:
+        type: string
+      unit_id:
+        type: string
+      unit_name:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  catalog.ProductUnitInput:
+    properties:
+      barcodes:
+        items:
+          type: string
+        type: array
+      factor:
+        type: string
+      is_active:
+        type: boolean
+      is_purchasable:
+        type: boolean
+      is_sellable:
+        type: boolean
+      quantity_step:
+        type: string
+      restricted_packaging_code:
+        type: string
+      selling_price_rp:
+        type: string
+      unit_id:
+        type: string
+    type: object
+  catalog.UnitConfigurationRequest:
+    properties:
+      base_unit_id:
+        type: string
+      inventory_mode:
+        type: string
+      packaging_edges:
+        items:
+          $ref: '#/definitions/catalog.PackagingEdgeInput'
+        type: array
+      units:
+        items:
+          $ref: '#/definitions/catalog.ProductUnitInput'
+        type: array
+    type: object
+  catalog.UnitRequest:
+    properties:
+      dimension:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      symbol:
+        type: string
+    type: object
+  httpx.Detail:
+    properties:
+      field:
+        type: string
+      reason:
+        type: string
+    type: object
+  httpx.ErrorBody:
+    properties:
+      code:
+        type: string
+      details:
+        items:
+          $ref: '#/definitions/httpx.Detail'
+        type: array
+      message:
+        type: string
+      request_id:
+        type: string
+    type: object
+  httpx.ErrorEnvelope:
+    properties:
+      error:
+        $ref: '#/definitions/httpx.ErrorBody'
+    type: object
+  httpx.Meta:
+    properties:
+      limit:
+        type: integer
+      next_cursor:
+        type: string
+    type: object
+  importer.Issue:
+    properties:
+      column:
+        type: string
+      message:
+        type: string
+      row:
+        type: integer
+    type: object
+  importer.NewUnit:
+    properties:
+      dimension:
+        type: string
+      name:
+        type: string
+    type: object
+  importer.Report:
+    properties:
+      error_count:
+        type: integer
+      errors:
+        items:
+          $ref: '#/definitions/importer.Issue'
+        type: array
+      new_brands:
+        items:
+          type: string
+        type: array
+      new_categories:
+        items:
+          type: string
+        type: array
+      new_units:
+        items:
+          $ref: '#/definitions/importer.NewUnit'
+        type: array
+      products:
+        type: integer
+      stock_rows:
+        type: integer
+      stock_value_rp:
+        type: string
+      units:
+        type: integer
+      warnings:
+        items:
+          $ref: '#/definitions/importer.Issue'
+        type: array
+    type: object
+  inventory.AdjustmentItem:
+    properties:
+      acquisition_cost_rp:
+        type: string
+      direction:
+        type: string
+      expected_inventory_version:
+        example: "0"
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+    type: object
+  inventory.AdjustmentRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/inventory.AdjustmentItem'
+        type: array
+      reason:
+        type: string
+    type: object
+  inventory.Balance:
+    properties:
+      average_cost_per_base:
+        type: string
+      base_qty:
+        type: string
+      base_unit:
+        type: string
+      buckets:
+        items:
+          $ref: '#/definitions/inventory.Bucket'
+        type: array
+      inventory_mode:
+        type: string
+      low_stock:
+        type: boolean
+      name:
+        type: string
+      product_id:
+        type: string
+      sku:
+        type: string
+      value_rp:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  inventory.Bucket:
+    properties:
+      product_unit_id:
+        type: string
+      quantity:
+        example: "0"
+        type: string
+      unit_name:
+        type: string
+    type: object
+  inventory.MovementView:
+    properties:
+      base_delta:
+        type: string
+      bucket_delta:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      kind:
+        type: string
+      product_unit_id:
+        type: string
+      qty_after:
+        type: string
+      sequence_no:
+        example: "0"
+        type: string
+      source_id:
+        type: string
+      source_item_id:
+        type: string
+      source_type:
+        type: string
+      value_after_rp:
+        type: string
+      value_delta_rp:
+        type: string
+    type: object
+  inventory.OpeningItem:
+    properties:
+      acquisition_cost_rp:
+        type: string
+      expected_inventory_version:
+        example: "0"
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+    type: object
+  inventory.OpeningRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/inventory.OpeningItem'
+        type: array
+      reason:
+        type: string
+    type: object
+  inventory.Operation:
+    properties:
+      affected_inventory_versions:
+        items:
+          $ref: '#/definitions/inventory.OperationVersion'
+        type: array
+      id:
+        type: string
+      posted_at:
+        type: string
+      status:
+        type: string
+      type:
+        type: string
+    type: object
+  inventory.OperationVersion:
+    properties:
+      product_id:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  inventory.UnpackRequest:
+    properties:
+      confirmed:
+        type: boolean
+      reason:
+        type: string
+      steps:
+        items:
+          $ref: '#/definitions/inventory.UnpackRequestStep'
+        type: array
+    type: object
+  inventory.UnpackRequestStep:
+    properties:
+      child_product_unit_id:
+        type: string
+      expected_inventory_version:
+        example: "0"
+        type: string
+      parent_product_unit_id:
+        type: string
+      parent_quantity:
+        example: "0"
+        type: string
+    type: object
+  inventory.UnpackStep:
+    properties:
+      child_product_unit_id:
+        type: string
+      parent_product_unit_id:
+        type: string
+      parent_quantity:
+        example: "0"
+        type: string
+    type: object
+  payments.Input:
+    properties:
+      amount_rp:
+        type: string
+      cash_source:
+        type: string
+      external_reference:
+        type: string
+      method:
+        type: string
+      tendered_rp:
+        type: string
+    type: object
+  purchasing.Correction:
+    properties:
+      actor_name:
+        type: string
+      delta_rp:
+        type: string
+      id:
+        type: string
+      inventory_delta_rp:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/purchasing.CorrectionLine'
+        type: array
+      number:
+        type: string
+      posted_at:
+        type: string
+      purchase_id:
+        type: string
+      reason:
+        type: string
+      settlement:
+        type: string
+    type: object
+  purchasing.CorrectionLine:
+    properties:
+      new_cost_rp:
+        type: string
+      old_cost_rp:
+        type: string
+      product_name:
+        type: string
+      purchase_item_id:
+        type: string
+      unit_name:
+        type: string
+    type: object
+  purchasing.CorrectionLineRequest:
+    properties:
+      expected_cost_rp:
+        description: harga berlaku yang dilihat pengguna
+        type: string
+      new_cost_rp:
+        description: total baris yang benar
+        type: string
+      purchase_item_id:
+        type: string
+    type: object
+  purchasing.CorrectionPreview:
+    properties:
+      delta_rp:
+        type: string
+      inventory_delta_rp:
+        type: string
+      variance_rp:
+        type: string
+    type: object
+  purchasing.CorrectionPreviewRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/purchasing.CorrectionLineRequest'
+        type: array
+    type: object
+  purchasing.CorrectionRequest:
+    properties:
+      cashier_session_id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/purchasing.CorrectionLineRequest'
+        type: array
+      reason:
+        type: string
+      settlement:
+        description: REGISTER atau EXTERNAL
+        type: string
+    type: object
+  purchasing.Item:
+    properties:
+      acquisition_cost_rp:
+        type: string
+      base_qty:
+        type: string
+      effective_cost_rp:
+        description: setelah koreksi harga
+        type: string
+      factor:
+        type: string
+      id:
+        type: string
+      line_no:
+        type: integer
+      product_id:
+        type: string
+      product_name:
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+      returned_qty:
+        type: string
+      sku:
+        type: string
+      unit_name:
+        type: string
+    type: object
+  purchasing.ItemRequest:
+    properties:
+      acquisition_cost_rp:
+        type: string
+      expected_inventory_version:
+        example: "0"
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+    type: object
+  purchasing.PaymentView:
+    properties:
+      amount_rp:
+        type: string
+      cash_source:
+        type: string
+      external_reference:
+        type: string
+      method:
+        type: string
+    type: object
+  purchasing.Purchase:
+    properties:
+      affected_inventory_versions:
+        description: Hanya pada respons posting.
+        items:
+          $ref: '#/definitions/inventory.OperationVersion'
+        type: array
+      cashier_session_id:
+        type: string
+      corrections:
+        items:
+          $ref: '#/definitions/purchasing.Correction'
+        type: array
+      id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/purchasing.Item'
+        type: array
+      number:
+        type: string
+      payments:
+        items:
+          $ref: '#/definitions/purchasing.PaymentView'
+        type: array
+      posted_at:
+        type: string
+      returns:
+        items:
+          $ref: '#/definitions/purchasing.Return'
+        type: array
+      status:
+        type: string
+      supplier_id:
+        type: string
+      supplier_invoice:
+        type: string
+      supplier_name:
+        type: string
+      total_rp:
+        type: string
+    type: object
+  purchasing.PurchaseRequest:
+    properties:
+      cashier_session_id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/purchasing.ItemRequest'
+        type: array
+      payments:
+        items:
+          $ref: '#/definitions/payments.Input'
+        type: array
+      supplier_id:
+        type: string
+      supplier_invoice:
+        type: string
+    type: object
+  purchasing.Return:
+    properties:
+      actor_name:
+        type: string
+      id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/purchasing.ReturnLine'
+        type: array
+      number:
+        type: string
+      payments:
+        items:
+          $ref: '#/definitions/purchasing.ReturnPayment'
+        type: array
+      posted_at:
+        type: string
+      purchase_id:
+        type: string
+      reason:
+        type: string
+      refund_rp:
+        type: string
+      stock_value_rp:
+        type: string
+    type: object
+  purchasing.ReturnLine:
+    properties:
+      product_name:
+        type: string
+      purchase_item_id:
+        type: string
+      quantity:
+        type: string
+      refund_rp:
+        type: string
+      stock_value_rp:
+        type: string
+      unit_name:
+        type: string
+    type: object
+  purchasing.ReturnLineRequest:
+    properties:
+      purchase_item_id:
+        type: string
+      quantity:
+        type: string
+    type: object
+  purchasing.ReturnPayment:
+    properties:
+      amount_rp:
+        type: string
+      cash_source:
+        type: string
+      external_reference:
+        type: string
+      method:
+        type: string
+    type: object
+  purchasing.ReturnPreview:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/purchasing.ReturnLine'
+        type: array
+      refund_rp:
+        type: string
+    type: object
+  purchasing.ReturnPreviewRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/purchasing.ReturnLineRequest'
+        type: array
+    type: object
+  purchasing.ReturnRequest:
+    properties:
+      cashier_session_id:
+        type: string
+      expected_refund_rp:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/purchasing.ReturnLineRequest'
+        type: array
+      payments:
+        items:
+          $ref: '#/definitions/payments.Input'
+        type: array
+      reason:
+        type: string
+    type: object
+  purchasing.Summary:
+    properties:
+      cashier_session_id:
+        type: string
+      id:
+        type: string
+      number:
+        type: string
+      posted_at:
+        type: string
+      status:
+        type: string
+      supplier_id:
+        type: string
+      supplier_invoice:
+        type: string
+      supplier_name:
+        type: string
+      total_rp:
+        type: string
+    type: object
+  purchasing.Supplier:
+    properties:
+      address:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      phone:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  purchasing.SupplierRequest:
+    properties:
+      address:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      phone:
+        type: string
+    type: object
+  reporting.AuditEntry:
+    properties:
+      action:
+        type: string
+      actor_id:
+        type: string
+      created_at:
+        type: string
+      entity_id:
+        type: string
+      entity_type:
+        type: string
+      id:
+        type: string
+      reason:
+        type: string
+      request_id:
+        type: string
+    type: object
+  reporting.DailyProfit:
+    properties:
+      cogs_rp:
+        type: string
+      damaged_loss_rp:
+        type: string
+      date:
+        type: string
+      expense_rp:
+        type: string
+      gross_profit_rp:
+        type: string
+      net_after_rp:
+        type: string
+      purchase_variance_rp:
+        description: positif = untung
+        type: string
+      revenue_rp:
+        type: string
+    type: object
+  reporting.DailySales:
+    properties:
+      date:
+        type: string
+      gross_rp:
+        type: string
+      return_rp:
+        type: string
+      total_rp:
+        description: bersih; bisa negatif
+        type: string
+      transaction_count:
+        type: integer
+    type: object
+  reporting.PaymentTotal:
+    properties:
+      amount_rp:
+        type: string
+      method:
+        type: string
+    type: object
+  reporting.ProfitReport:
+    properties:
+      cogs_rp:
+        type: string
+      daily:
+        items:
+          $ref: '#/definitions/reporting.DailyProfit'
+        type: array
+      damaged_loss_rp:
+        type: string
+      expense_rp:
+        type: string
+      from:
+        type: string
+      gross_profit_rp:
+        type: string
+      net_after_rp:
+        type: string
+      purchase_variance_rp:
+        description: positif = untung
+        type: string
+      revenue_rp:
+        type: string
+      to:
+        type: string
+    type: object
+  reporting.SalesReport:
+    properties:
+      daily:
+        items:
+          $ref: '#/definitions/reporting.DailySales'
+        type: array
+      from:
+        type: string
+      gross_rp:
+        type: string
+      payment_breakdown:
+        items:
+          $ref: '#/definitions/reporting.PaymentTotal'
+        type: array
+      return_rp:
+        type: string
+      to:
+        type: string
+      total_rp:
+        type: string
+      transaction_count:
+        type: integer
+    type: object
+  reporting.Shift:
+    properties:
+      actual_cash_rp:
+        type: string
+      cashier_id:
+        type: string
+      cashier_name:
+        type: string
+      close_note:
+        type: string
+      closed_at:
+        type: string
+      expected_cash_rp:
+        type: string
+      id:
+        type: string
+      opened_at:
+        type: string
+      opening_cash_rp:
+        type: string
+      register_code:
+        type: string
+      status:
+        type: string
+      variance_rp:
+        type: string
+    type: object
+  sales.CartLine:
+    properties:
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+    type: object
+  sales.CheckoutItem:
+    properties:
+      expected_inventory_version:
+        example: "0"
+        type: string
+      expected_price_version:
+        example: "0"
+        type: string
+      expected_unit_price_rp:
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+    type: object
+  sales.CheckoutRequest:
+    properties:
+      cashier_session_id:
+        type: string
+      eligibility_confirmed:
+        type: boolean
+      expected_policy_version:
+        example: "0"
+        type: string
+      expected_total_rp:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/sales.CheckoutItem'
+        type: array
+      payments:
+        items:
+          $ref: '#/definitions/payments.Input'
+        type: array
+      unpack_confirmed:
+        type: boolean
+      unpack_plan:
+        items:
+          $ref: '#/definitions/inventory.UnpackStep'
+        type: array
+    type: object
+  sales.CheckoutResult:
+    properties:
+      affected_inventory_versions:
+        items:
+          $ref: '#/definitions/inventory.OperationVersion'
+        type: array
+      id:
+        type: string
+      number:
+        type: string
+      payments:
+        items:
+          $ref: '#/definitions/sales.SalePayment'
+        type: array
+      posted_at:
+        type: string
+      receipt_path:
+        type: string
+      status:
+        type: string
+      total_rp:
+        type: string
+    type: object
+  sales.Quote:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/sales.QuoteItem'
+        type: array
+      policy_version:
+        example: "0"
+        type: string
+      requires_eligibility_confirmation:
+        type: boolean
+      total_rp:
+        type: string
+      unpack_plan:
+        items:
+          $ref: '#/definitions/inventory.UnpackStep'
+        type: array
+    type: object
+  sales.QuoteItem:
+    properties:
+      base_qty:
+        type: string
+      factor:
+        type: string
+      inventory_version:
+        example: "0"
+        type: string
+      line_total_rp:
+        type: string
+      price_version:
+        example: "0"
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+      unit_price_rp:
+        type: string
+    type: object
+  sales.QuoteRequest:
+    properties:
+      cashier_session_id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/sales.CartLine'
+        type: array
+      unpack_plan:
+        description: Bila diisi, menggantikan rencana yang disarankan.
+        items:
+          $ref: '#/definitions/inventory.UnpackStep'
+        type: array
+    type: object
+  sales.Receipt:
+    properties:
+      cashier_name_snapshot:
+        type: string
+      currency:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/sales.ReceiptItem'
+        type: array
+      number:
+        type: string
+      payments:
+        items:
+          $ref: '#/definitions/sales.SalePayment'
+        type: array
+      posted_at:
+        type: string
+      store_address_snapshot:
+        type: string
+      store_name_snapshot:
+        type: string
+      total_rp:
+        type: string
+    type: object
+  sales.ReceiptItem:
+    properties:
+      line_total_rp:
+        type: string
+      product_name:
+        type: string
+      quantity:
+        type: string
+      sku:
+        type: string
+      unit_name:
+        type: string
+      unit_price_rp:
+        type: string
+    type: object
+  sales.ReturnLine:
+    properties:
+      condition:
+        type: string
+      product_name:
+        type: string
+      quantity:
+        type: string
+      refund_rp:
+        type: string
+      sale_item_id:
+        type: string
+      unit_name:
+        type: string
+    type: object
+  sales.ReturnLineRequest:
+    properties:
+      condition:
+        description: SELLABLE atau DAMAGED
+        type: string
+      quantity:
+        type: string
+      sale_item_id:
+        type: string
+    type: object
+  sales.ReturnPayment:
+    properties:
+      amount_rp:
+        type: string
+      external_reference:
+        type: string
+      method:
+        type: string
+    type: object
+  sales.ReturnPreview:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/sales.ReturnLine'
+        type: array
+      total_rp:
+        type: string
+    type: object
+  sales.ReturnPreviewRequest:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/sales.ReturnLineRequest'
+        type: array
+    type: object
+  sales.SaleDetail:
+    properties:
+      cashier_id:
+        type: string
+      cashier_name:
+        type: string
+      cashier_session_id:
+        type: string
+      cogs_rp:
+        type: string
+      id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/sales.SaleItem'
+        type: array
+      number:
+        type: string
+      payments:
+        items:
+          $ref: '#/definitions/sales.SalePayment'
+        type: array
+      posted_at:
+        type: string
+      returns:
+        items:
+          $ref: '#/definitions/sales.SaleReturn'
+        type: array
+      status:
+        type: string
+      total_rp:
+        type: string
+    type: object
+  sales.SaleItem:
+    properties:
+      cogs_rp:
+        type: string
+      id:
+        type: string
+      line_total_rp:
+        type: string
+      product_id:
+        type: string
+      product_name:
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+      returned_qty:
+        type: string
+      sku:
+        type: string
+      unit_name:
+        type: string
+      unit_price_rp:
+        type: string
+    type: object
+  sales.SalePayment:
+    properties:
+      amount_rp:
+        type: string
+      change_rp:
+        type: string
+      external_reference:
+        type: string
+      method:
+        type: string
+      tendered_rp:
+        type: string
+      verification:
+        type: string
+    type: object
+  sales.SaleReturn:
+    properties:
+      actor_name:
+        type: string
+      id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/sales.ReturnLine'
+        type: array
+      number:
+        type: string
+      payments:
+        items:
+          $ref: '#/definitions/sales.ReturnPayment'
+        type: array
+      posted_at:
+        type: string
+      reason:
+        type: string
+      sale_id:
+        type: string
+      total_rp:
+        type: string
+    type: object
+  sales.SaleReturnRequest:
+    properties:
+      cashier_session_id:
+        type: string
+      expected_total_rp:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/sales.ReturnLineRequest'
+        type: array
+      payments:
+        items:
+          $ref: '#/definitions/payments.Input'
+        type: array
+      reason:
+        type: string
+    type: object
+  sales.SaleSummary:
+    properties:
+      cashier_id:
+        type: string
+      cashier_name:
+        type: string
+      cashier_session_id:
+        type: string
+      cogs_rp:
+        type: string
+      id:
+        type: string
+      number:
+        type: string
+      posted_at:
+        type: string
+      status:
+        type: string
+      total_rp:
+        type: string
+    type: object
+  settings.Compliance:
+    properties:
+      policy_reviewed_at:
+        type: string
+      policy_version:
+        example: "0"
+        type: string
+      restricted_sales_eligible:
+        type: boolean
+      version:
+        example: "0"
+        type: string
+    type: object
+  settings.CreateRegisterRequest:
+    properties:
+      code:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+    type: object
+  settings.PatchComplianceRequest:
+    properties:
+      reason:
+        type: string
+      restricted_sales_eligible:
+        type: boolean
+    type: object
+  settings.PatchRegisterRequest:
+    properties:
+      code:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+    type: object
+  settings.PatchStoreRequest:
+    properties:
+      address:
+        type: string
+      name:
+        type: string
+      timezone:
+        type: string
+    type: object
+  settings.RegisterTerminal:
+    properties:
+      code:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+  settings.Store:
+    properties:
+      address:
+        type: string
+      name:
+        type: string
+      timezone:
+        type: string
+      version:
+        example: "0"
+        type: string
+    type: object
+info:
+  contact: {}
+  description: API POS toko. Autentikasi memakai cookie sesi; method yang mengubah
+    data butuh header X-CSRF-Token.
+  title: POS API
+  version: "1.0"
+paths:
+  /api/v1/audit-logs:
+    get:
+      parameters:
+      - description: Jenis entitas
+        in: query
+        name: entity_type
+        type: string
+      - description: ID entitas
+        in: query
+        name: entity_id
+        type: string
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/reporting.AuditEntry'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Jejak audit, terbaru dulu
+      tags:
+      - reports
+  /api/v1/auth/change-password:
+    post:
+      consumes:
+      - application/json
+      description: Sesi lain milik pengguna ini dicabut; sesi yang dipakai tetap berlaku.
+      parameters:
+      - description: Password lama dan baru
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.ChangePasswordRequest'
+      responses:
+        "204":
+          description: No Content
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ganti password sendiri
+      tags:
+      - auth
+  /api/v1/auth/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kredensial
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/auth.SessionResponse'
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Masuk dan buat sesi
+      tags:
+      - auth
+  /api/v1/auth/logout:
+    post:
+      responses:
+        "204":
+          description: No Content
+      security:
+      - CSRFToken: []
+      summary: Cabut sesi
+      tags:
+      - auth
+  /api/v1/auth/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/auth.SessionResponse'
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Pengguna, izin dan token CSRF sesi ini
+      tags:
+      - auth
+  /api/v1/barcodes/{id}:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID barcode
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Status
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.PatchBarcodeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Barcode'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Aktifkan atau nonaktifkan barcode
+      tags:
+      - catalog
+  /api/v1/brands:
+    get:
+      parameters:
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/catalog.Brand'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Daftar merek
+      tags:
+      - catalog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Merek
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.BrandRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Brand'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Tambah merek
+      tags:
+      - catalog
+  /api/v1/brands/{id}:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Versi
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Perubahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.BrandRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Brand'
+            type: object
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ubah merek
+      tags:
+      - catalog
+  /api/v1/cash-entries:
+    get:
+      parameters:
+      - description: Shift
+        in: query
+        name: cashier_session_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/cashier.Entry'
+                type: array
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Catatan kas manual satu shift, urut waktu
+      tags:
+      - cashier
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: 'kind: EXPENSE, BANK_DEPOSIT, OWNER_DRAW, CAPITAL_IN'
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/cashier.EntryRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/cashier.Entry'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Catat kas masuk atau keluar pada shift terbuka
+      tags:
+      - cashier
+  /api/v1/cash-entries/{id}/reverse:
+    post:
+      consumes:
+      - application/json
+      description: Sekali saja, dan hanya selama shiftnya masih terbuka.
+      parameters:
+      - description: ID catatan
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Alasan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/cashier.ReverseRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/cashier.Entry'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Batalkan catatan kas dengan catatan pembalik
+      tags:
+      - cashier
+  /api/v1/cashier/sessions:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Modal awal
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/cashier.OpenRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/cashier.View'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Buka shift
+      tags:
+      - cashier
+  /api/v1/cashier/sessions/{id}:
+    get:
+      parameters:
+      - description: ID shift
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/cashier.View'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Detail shift (milik sendiri, atau dengan izin tutup darurat)
+      tags:
+      - cashier
+  /api/v1/cashier/sessions/{id}/close:
+    post:
+      consumes:
+      - application/json
+      description: Catatan wajib bila ada selisih atau saat menutup shift orang lain.
+        Tidak bisa dibuka lagi.
+      parameters:
+      - description: ID shift
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Kas aktual
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/cashier.CloseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/cashier.View'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Tutup shift
+      tags:
+      - cashier
+  /api/v1/cashier/sessions/current:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/cashier.View'
+            type: object
+      summary: Shift terbuka milik sendiri, atau null
+      tags:
+      - cashier
+  /api/v1/cashier/sessions/open:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/cashier.OpenShift'
+                type: array
+            type: object
+      summary: Shift yang sedang terbuka, untuk memilih laci
+      tags:
+      - cashier
+  /api/v1/categories:
+    get:
+      parameters:
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/catalog.Category'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Daftar kategori
+      tags:
+      - catalog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Kategori
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.CategoryRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Category'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Tambah kategori
+      tags:
+      - catalog
+  /api/v1/categories/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: Mengubah klasifikasi butuh compliance.write.
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Versi
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Perubahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.CategoryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Category'
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ubah kategori
+      tags:
+      - catalog
+  /api/v1/inventory:
+    get:
+      parameters:
+      - description: Nama atau SKU
+        in: query
+        name: search
+        type: string
+      - description: Hanya di bawah atau sama dengan minimum
+        in: query
+        name: low_stock
+        type: boolean
+      - collectionFormat: multi
+        description: Batasi ke produk tertentu (maks 100)
+        in: query
+        items:
+          type: string
+        name: product_id
+        type: array
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/inventory.Balance'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Saldo stok
+      tags:
+      - inventory
+  /api/v1/inventory/{productId}:
+    get:
+      parameters:
+      - description: ID produk
+        in: path
+        name: productId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/inventory.Balance'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Saldo dan kemasan fisik satu produk
+      tags:
+      - inventory
+  /api/v1/inventory/{productId}/movements:
+    get:
+      parameters:
+      - description: ID produk
+        in: path
+        name: productId
+        required: true
+        type: string
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/inventory.MovementView'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Kartu stok, terbaru dulu
+      tags:
+      - inventory
+  /api/v1/inventory/adjustments:
+    post:
+      consumes:
+      - application/json
+      description: IN wajib nilai perolehan; OUT memakai HPP rata-rata.
+      parameters:
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Koreksi
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/inventory.AdjustmentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/inventory.Operation'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Koreksi stok
+      tags:
+      - inventory
+  /api/v1/inventory/openings:
+    post:
+      consumes:
+      - application/json
+      description: Hanya untuk produk yang belum punya mutasi.
+      parameters:
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Stok awal
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/inventory.OpeningRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/inventory.Operation'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Stok awal
+      tags:
+      - inventory
+  /api/v1/inventory/unpacks:
+    post:
+      consumes:
+      - application/json
+      description: Langkah dijalankan berurutan. Tidak ada pengemasan ulang.
+      parameters:
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Langkah
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/inventory.UnpackRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/inventory.Operation'
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Buka kemasan
+      tags:
+      - inventory
+  /api/v1/products:
+    get:
+      parameters:
+      - description: Nama atau SKU (mengandung), atau barcode persis
+        in: query
+        name: search
+        type: string
+      - description: Kategori
+        in: query
+        name: category_id
+        type: string
+      - description: Merek
+        in: query
+        name: brand_id
+        type: string
+      - description: Hanya yang bisa dijual
+        in: query
+        name: sellable
+        type: boolean
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/catalog.Product'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Cari dan daftar produk
+      tags:
+      - catalog
+    post:
+      consumes:
+      - application/json
+      description: selling_price_rp diabaikan tanpa pricing.write; restricted_packaging_code
+        diabaikan tanpa compliance.write.
+      parameters:
+      - description: Produk
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.CreateProductRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Product'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Buat produk beserta unit, kemasan, harga dan barcode
+      tags:
+      - catalog
+  /api/v1/products/{id}:
+    get:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Product'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Detail produk
+      tags:
+      - catalog
+    patch:
+      consumes:
+      - application/json
+      description: Pindah kategori yang mengubah klasifikasi butuh compliance.write.
+        SKU terkunci setelah ada mutasi stok.
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Versi produk
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Perubahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.PatchProductRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Product'
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ubah metadata produk
+      tags:
+      - catalog
+  /api/v1/products/{id}/unit-configuration:
+    put:
+      consumes:
+      - application/json
+      description: Setelah ada mutasi stok hanya flag yang boleh berubah. Harga unit
+        lama tidak diubah di sini.
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Versi produk
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Konfigurasi
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.UnitConfigurationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Product'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ganti konfigurasi unit dan kemasan
+      tags:
+      - catalog
+  /api/v1/products/{id}/units/{unitId}/barcodes:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID produk
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: ID product_unit
+        in: path
+        name: unitId
+        required: true
+        type: string
+      - description: Barcode
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.AddBarcodeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.Barcode'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Tambah barcode ke satu unit
+      tags:
+      - catalog
+  /api/v1/products/{id}/units/{unitId}/price:
+    patch:
+      consumes:
+      - application/json
+      description: If-Match memakai versi unit. Tidak mengaktifkan penjualan.
+      parameters:
+      - description: ID produk
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: ID product_unit
+        in: path
+        name: unitId
+        required: true
+        type: string
+      - description: Versi unit
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Harga
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.PriceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.PriceResponse'
+            type: object
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Set harga jual satu unit
+      tags:
+      - catalog
+  /api/v1/products/{id}/units/{unitId}/price-history:
+    get:
+      parameters:
+      - description: ID produk
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: ID product_unit
+        in: path
+        name: unitId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/catalog.PriceHistory'
+                type: array
+            type: object
+      summary: Histori harga satu unit, terbaru dulu
+      tags:
+      - catalog
+  /api/v1/products/import:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Semua atau tidak sama sekali. SKU yang sudah ada ditolak, jadi
+        pengiriman ulang tidak menggandakan.
+      parameters:
+      - description: Berkas .xlsx, maks 1 MB
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/importer.Report'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Impor produk dan stok awal
+      tags:
+      - catalog
+  /api/v1/products/import/check:
+    post:
+      consumes:
+      - multipart/form-data
+      parameters:
+      - description: Berkas .xlsx, maks 1 MB
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/importer.Report'
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Periksa berkas impor tanpa menyimpan apa pun
+      tags:
+      - catalog
+  /api/v1/products/import/template:
+    get:
+      produces:
+      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      summary: Template Excel impor produk
+      tags:
+      - catalog
+  /api/v1/products/lookup:
+    get:
+      parameters:
+      - description: Barcode
+        in: query
+        name: barcode
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.LookupResponse'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Temukan produk dan unit dari barcode
+      tags:
+      - catalog
+  /api/v1/purchases:
+    get:
+      parameters:
+      - description: Supplier
+        in: query
+        name: supplier_id
+        type: string
+      - description: Sebagian nomor atau nomor faktur, maks 50
+        in: query
+        name: search
+        type: string
+      - description: YYYY-MM-DD, zona toko
+        in: query
+        name: from
+        type: string
+      - description: YYYY-MM-DD, inklusif
+        in: query
+        name: to
+        type: string
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/purchasing.Summary'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Riwayat pembelian, terbaru dulu
+      tags:
+      - purchasing
+    post:
+      consumes:
+      - application/json
+      description: Kas laci (cash_source REGISTER) butuh shift terbuka milik sendiri.
+      parameters:
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Pembelian
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/purchasing.PurchaseRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/purchasing.Purchase'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Posting pembelian lunas yang sudah diterima
+      tags:
+      - purchasing
+  /api/v1/purchases/{id}:
+    get:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/purchasing.Purchase'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Detail pembelian
+      tags:
+      - purchasing
+  /api/v1/purchases/{id}/corrections:
+    post:
+      consumes:
+      - application/json
+      description: Selisih uang lewat laci shift terbuka atau di luar laci. HPP penjualan
+        lama tidak diubah.
+      parameters:
+      - description: ID pembelian
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Koreksi
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/purchasing.CorrectionRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/purchasing.Correction'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Koreksi harga beli tanpa memindahkan barang
+      tags:
+      - purchasing
+  /api/v1/purchases/{id}/corrections/preview:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID pembelian
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Baris
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/purchasing.CorrectionPreviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/purchasing.CorrectionPreview'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Hitung pembagian selisih sebelum koreksi harga diposting
+      tags:
+      - purchasing
+  /api/v1/purchases/{id}/returns:
+    post:
+      consumes:
+      - application/json
+      description: Stok keluar memakai HPP rata-rata; selisih dengan uang kembali
+        masuk laporan.
+      parameters:
+      - description: ID pembelian
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Retur
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/purchasing.ReturnRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/purchasing.Return'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Retur barang pembelian ke supplier
+      tags:
+      - purchasing
+  /api/v1/purchases/{id}/returns/preview:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID pembelian
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Baris
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/purchasing.ReturnPreviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/purchasing.ReturnPreview'
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Hitung uang kembali sebelum retur ke supplier diposting
+      tags:
+      - purchasing
+  /api/v1/registers:
+    get:
+      parameters:
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/settings.RegisterTerminal'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Daftar terminal kasir
+      tags:
+      - registers
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Terminal
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/settings.CreateRegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/settings.RegisterTerminal'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Tambah terminal
+      tags:
+      - registers
+  /api/v1/registers/{id}:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Versi
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Perubahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/settings.PatchRegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/settings.RegisterTerminal'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ubah terminal
+      tags:
+      - registers
+  /api/v1/reports/profit:
+    get:
+      description: Bersih setelah retur. net_after_rp tidak memuat biaya di luar laci.
+      parameters:
+      - description: YYYY-MM-DD, zona toko
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: YYYY-MM-DD, inklusif
+        in: query
+        name: to
+        required: true
+        type: string
+      - description: json atau csv
+        in: query
+        name: format
+        type: string
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/reporting.ProfitReport'
+            type: object
+      summary: Omzet, HPP dan laba
+      tags:
+      - reports
+  /api/v1/reports/sales:
+    get:
+      description: total_rp dan rincian pembayaran sudah dikurangi retur.
+      parameters:
+      - description: YYYY-MM-DD, zona toko
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: YYYY-MM-DD, inklusif
+        in: query
+        name: to
+        required: true
+        type: string
+      - description: json atau csv
+        in: query
+        name: format
+        type: string
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/reporting.SalesReport'
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Omzet, jumlah transaksi dan rincian pembayaran
+      tags:
+      - reports
+  /api/v1/reports/shifts:
+    get:
+      description: from/to opsional, menyaring tanggal buka shift.
+      parameters:
+      - description: YYYY-MM-DD
+        in: query
+        name: from
+        type: string
+      - description: YYYY-MM-DD
+        in: query
+        name: to
+        type: string
+      - description: json atau csv
+        in: query
+        name: format
+        type: string
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/reporting.Shift'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Rekonsiliasi shift, terbaru dulu
+      tags:
+      - reports
+  /api/v1/reports/stock:
+    get:
+      description: Tanpa filter tanggal. Nilai hanya untuk reports.cost. CSV memuat
+        semua produk.
+      parameters:
+      - description: Hanya stok minimum
+        in: query
+        name: low_stock
+        type: boolean
+      - description: json atau csv
+        in: query
+        name: format
+        type: string
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/inventory.Balance'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Stok saat ini
+      tags:
+      - reports
+  /api/v1/roles:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/auth.Role'
+                type: array
+            type: object
+      summary: Role dan izinnya
+      tags:
+      - users
+  /api/v1/sales:
+    get:
+      description: Tanpa sales.read.all hanya penjualan milik sendiri.
+      parameters:
+      - description: Shift
+        in: query
+        name: cashier_session_id
+        type: string
+      - description: Sebagian nomor struk, maks 50
+        in: query
+        name: search
+        type: string
+      - description: YYYY-MM-DD, zona toko
+        in: query
+        name: from
+        type: string
+      - description: YYYY-MM-DD, inklusif
+        in: query
+        name: to
+        type: string
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/sales.SaleSummary'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Riwayat penjualan, terbaru dulu
+      tags:
+      - sales
+    post:
+      consumes:
+      - application/json
+      description: Atomik dan idempoten. Ulangi dengan key dan body yang sama bila
+        hasilnya tidak diketahui.
+      parameters:
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Penjualan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/sales.CheckoutRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/sales.CheckoutResult'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Checkout
+      tags:
+      - sales
+  /api/v1/sales/{id}:
+    get:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/sales.SaleDetail'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Detail penjualan
+      tags:
+      - sales
+  /api/v1/sales/{id}/receipt:
+    get:
+      description: Memakai snapshot saat transaksi; membaca ulang tidak mengubah apa
+        pun.
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/sales.Receipt'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Data struk
+      tags:
+      - sales
+  /api/v1/sales/{id}/returns:
+    post:
+      consumes:
+      - application/json
+      description: Nota asli tidak diubah. Tunai diambil dari shift terbuka yang dipilih.
+      parameters:
+      - description: ID nota
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Retur
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/sales.SaleReturnRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/sales.SaleReturn'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Retur sebagian atau seluruh nota
+      tags:
+      - sales
+  /api/v1/sales/{id}/returns/preview:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID nota
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Baris
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/sales.ReturnPreviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/sales.ReturnPreview'
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Hitung uang kembali sebelum retur diposting
+      tags:
+      - sales
+  /api/v1/sales/quote:
+    post:
+      consumes:
+      - application/json
+      description: Hanya membaca; tidak memesan stok.
+      parameters:
+      - description: Keranjang
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/sales.QuoteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/sales.Quote'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Hitung harga dan rencana pembukaan kemasan
+      tags:
+      - sales
+  /api/v1/settings/compliance:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/settings.Compliance'
+            type: object
+      summary: Status kelayakan penjualan terbatas
+      tags:
+      - settings
+    patch:
+      consumes:
+      - application/json
+      description: Tidak dapat mengesampingkan larangan satuan.
+      parameters:
+      - description: Versi
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Hasil tinjauan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/settings.PatchComplianceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/settings.Compliance'
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Dokumentasikan tinjauan kelayakan
+      tags:
+      - settings
+  /api/v1/settings/store:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/settings.Store'
+            type: object
+      summary: Profil toko
+      tags:
+      - settings
+    patch:
+      consumes:
+      - application/json
+      description: Mengubah alamat mencabut kelayakan penjualan terbatas sampai ditinjau
+        ulang.
+      parameters:
+      - description: Versi
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Perubahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/settings.PatchStoreRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/settings.Store'
+            type: object
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ubah profil toko
+      tags:
+      - settings
+  /api/v1/suppliers:
+    get:
+      parameters:
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/purchasing.Supplier'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Daftar supplier
+      tags:
+      - suppliers
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Supplier
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/purchasing.SupplierRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/purchasing.Supplier'
+            type: object
+      security:
+      - CSRFToken: []
+      summary: Tambah supplier
+      tags:
+      - suppliers
+  /api/v1/suppliers/{id}:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Versi
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Perubahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/purchasing.SupplierRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/purchasing.Supplier'
+            type: object
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ubah supplier
+      tags:
+      - suppliers
+  /api/v1/units:
+    get:
+      parameters:
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/catalog.MeasureUnit'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Daftar unit
+      tags:
+      - catalog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Unit
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.UnitRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.MeasureUnit'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Tambah unit
+      tags:
+      - catalog
+  /api/v1/units/{id}:
+    patch:
+      consumes:
+      - application/json
+      description: Dimensi tidak bisa diubah bila unit sudah dipakai produk.
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Versi
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Perubahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.UnitRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/catalog.MeasureUnit'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ubah unit
+      tags:
+      - catalog
+  /api/v1/users:
+    get:
+      parameters:
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/auth.User'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Daftar pengguna
+      tags:
+      - users
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Pengguna
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/auth.User'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Buat pengguna
+      tags:
+      - users
+  /api/v1/users/{id}:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID pengguna
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Versi
+        in: header
+        name: If-Match
+        required: true
+        type: string
+      - description: Perubahan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/auth.User'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "412":
+          description: Precondition Failed
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Ubah nama, role atau status pengguna
+      tags:
+      - users
+  /api/v1/users/{id}/reset-password:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID pengguna
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Password baru
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/auth.ResetPasswordRequest'
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Set password baru dan cabut semua sesi
+      tags:
+      - users
+  /health/live:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Proses hidup
+      tags:
+      - health
+  /health/ready:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Database dan skema siap
+      tags:
+      - health
+securityDefinitions:
+  CSRFToken:
+    in: header
+    name: X-CSRF-Token
+    type: apiKey
+swagger: "2.0"

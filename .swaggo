@@ -1,0 +1,5 @@
+// Tipe yang di JSON berupa string. Nama pendek dipakai karena swag tidak
+// mengenali path paket lengkap di repo tanpa file Go di akar.
+replace num.Qty string
+replace num.Money string
+replace uuid.UUID string

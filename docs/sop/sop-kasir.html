@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOP Kasir</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 10.5pt/1.42 "Segoe UI", Arial, sans-serif; color: #111; background: #fff; }
+  .page { max-width: 186mm; margin: 0 auto; padding: 4mm; page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  h1 { font-size: 16pt; margin: 0 0 1mm; border-bottom: 2.5pt solid #111; padding-bottom: 1.5mm; }
+  h2 { font-size: 11.5pt; margin: 4mm 0 1.5mm; }
+  p { margin: 1.5mm 0; }
+  ol, ul { margin: 1mm 0; padding-left: 6mm; }
+  li { margin: .6mm 0; }
+  b.k { white-space: nowrap; border: .6pt solid #555; border-radius: 3px; padding: 0 3px; font-size: 9.5pt; }
+  table { width: 100%; border-collapse: collapse; margin: 1.5mm 0; }
+  th, td { border: .6pt solid #555; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #eee; }
+  .warn { border: 1.5pt solid #111; padding: 2mm 3mm; margin: 2.5mm 0; }
+  .meta { font-size: 9pt; color: #444; }
+  .fill { display: inline-block; min-width: 45mm; border-bottom: .8pt dotted #111; }
+  code { font: 8.5pt Consolas, monospace; display: block; white-space: pre-wrap; word-break: break-all; background: #f3f3f3; padding: 1.5mm; margin: 1mm 0; }
+  .nota td { height: 7.4mm; }
+  @media screen { body { background: #ddd; } .page { background: #fff; margin: 6mm auto; box-shadow: 0 0 6px #0003; padding: 10mm; } }
+</style>
+</head>
+<body>
+
+<section class="page">
+  <h1>SOP Kasir — Alur Harian</h1>
+  <p class="meta">Toko: <span class="fill"></span> &nbsp; Nomor pemilik: <span class="fill"></span></p>
+  <p>Setiap orang memakai <b>akun sendiri</b>. Jangan meminjamkan password. Ganti lewat <b class="k">Ganti password</b> di bawah nama Anda (di HP: tombol menu). Tekan <b class="k">Keluar</b> saat meninggalkan kasir. Bila diam 30 menit, aplikasi keluar sendiri; keranjang tetap tersimpan.</p>
+
+  <h2>1. Buka shift</h2>
+  <ol>
+    <li>Hitung uang modal di laci.</li>
+    <li>Buka menu <b class="k">Kasir</b>, pilih <b>Terminal</b>, isi <b>Modal awal tunai</b>, tekan <b class="k">Buka shift</b>.</li>
+  </ol>
+
+  <h2>2. Melayani pembeli</h2>
+  <ol>
+    <li>Scan barcode, atau ketik nama barang di <b>Cari atau scan</b>. Barang bersatuan banyak: pilih satuan yang benar (pcs, renceng, dus).</li>
+    <li>Periksa jumlah di keranjang dengan barang di meja.</li>
+    <li>Tekan <b class="k">BAYAR</b> dan sebutkan totalnya.</li>
+    <li>Bila muncul <b>Buka kemasan berikut</b>: buka kemasannya sungguh-sungguh, lalu centang <b>Kemasan dibuka sesuai rencana</b>.</li>
+    <li>Tunai: isi <b>Uang diterima</b> (atau <b class="k">Uang pas</b>). Kembalian di atas Rp1.000.000 harus dicentang; periksa dulu angkanya.</li>
+    <li>Tekan <b class="k">Selesaikan</b>. Serahkan kembalian sesuai angka di layar.</li>
+    <li>Cetak lewat <b class="k">Lihat dan cetak struk</b> → <b class="k">Cetak struk</b>.</li>
+  </ol>
+  <div class="warn"><b>Barang belum boleh diserahkan</b> sebelum layar menyatakan penjualan berhasil.</div>
+
+  <h2>3. Mencari struk lama</h2>
+  <p>Menu <b class="k">Penjualan</b> → isi <b>Nomor struk</b> (cukup angka belakangnya) atau tanggal. Anda hanya melihat penjualan Anda sendiri.</p>
+
+  <h2>4. Tutup shift</h2>
+  <ol>
+    <li>Pastikan tidak ada spanduk <b>Transaksi belum pasti</b> dan semua nota manual sudah dimasukkan (halaman 2).</li>
+    <li><b>Hitung uang di laci dua kali</b> sebelum mengetik.</li>
+    <li>Menu <b class="k">Shift</b> → <b class="k">Tutup shift</b> → isi <b>Uang di laci hasil hitungan</b> → <b class="k">Tutup sekarang</b>.</li>
+    <li>Bila uang tidak pas, angka terkunci. Tulis <b>penyebab</b> yang sebenarnya lalu tutup sekali lagi. Jangan menambah atau mengambil uang agar pas.</li>
+    <li>Shift yang sudah ditutup tidak bisa dibuka lagi.</li>
+  </ol>
+</section>
+
+<section class="page">
+  <h1>Bila Ada Masalah</h1>
+  <table>
+    <tr><th style="width:36%">Yang terjadi</th><th>Yang dilakukan</th></tr>
+    <tr><td><b>Transaksi belum pasti</b> (spanduk di atas layar)</td><td>Jangan membuat penjualan baru dan jangan mengetik ulang. Tekan <b class="k">Periksa lagi</b>; ini tidak membuat penjualan ganda. Baru bila tetap gagal: lihat <b>Penjualan</b>, centang <b>Saya sudah memeriksa riwayat</b>, lalu pilih <b>Sudah ada di riwayat</b> atau <b>Tidak ada di riwayat</b>. Ragu? Panggil pemilik.</td></tr>
+    <tr><td>Peringatan merah: barcode tidak dikenal</td><td>Barang itu <b>belum masuk</b> keranjang. Cari lewat nama. Tekan <b class="k">Sudah diperiksa</b>. Beri tahu pemilik.</td></tr>
+    <tr><td>Harga atau stok berubah</td><td>Sebutkan total baru ke pembeli, periksa, lalu konfirmasi lagi.</td></tr>
+    <tr><td>Stok tidak cukup padahal barang ada</td><td>Jangan menjual lewat barang lain. Panggil pemilik.</td></tr>
+    <tr><td>Salah barang atau jumlah, pembeli mengembalikan</td><td>Kasir <b>tidak bisa membatalkan</b>. Simpan struk dan barangnya, panggil pemegang izin retur. Jangan mengembalikan uang tanpa retur tercatat.</td></tr>
+    <tr><td>Perlu mengambil uang laci (galon, ongkos kirim)</td><td>Hanya pemegang izin kas yang mencatat. Jangan mengambil uang sebelum dicatat.</td></tr>
+    <tr><td>Printer macet</td><td>Penjualan tetap sah. Cetak ulang dari <b>Penjualan</b>. Jangan menjual ulang.</td></tr>
+    <tr><td>Scanner tidak berfungsi</td><td>Ketik nama atau angka barcode di <b>Cari atau scan</b>.</td></tr>
+  </table>
+
+  <h2>Sistem mati (listrik, jaringan, atau server)</h2>
+  <p>Coba dulu muat ulang halaman, atau perangkat lain. Bila tetap tidak bisa, <b>jual dengan nota manual</b>:</p>
+  <ol>
+    <li>Pakai <b>Lembar Nota Manual</b> (halaman 5). Nomor nota berurutan, tidak boleh dilompati.</li>
+    <li>Tulis jam, barang, <b>satuan</b>, jumlah, harga dari <b>daftar harga cetak</b>, total, dan cara bayar. Serahkan salinan atau struk tulis tangan.</li>
+    <li><b>Rokok dan barang terbatas tidak dijual</b> selama sistem mati.</li>
+    <li>Uang tunai masuk laci seperti biasa.</li>
+  </ol>
+  <p><b>Setelah sistem pulih:</b></p>
+  <ol>
+    <li>Selesaikan dulu spanduk <b>Transaksi belum pasti</b> bila ada, agar penjualan terakhir tidak masuk dua kali.</li>
+    <li>Masukkan nota <b>satu per satu</b>, urut nomor. Segera tulis nomor struk (SL-…) di nota dan beri centang.</li>
+    <li><b>Jangan menutup shift</b> sebelum semua nota tercentang.</li>
+    <li>Sistem memakai harga saat dimasukkan. Bila berbeda dengan nota, tulis di nota dan sebutkan saat tutup shift.</li>
+    <li>Bila ditolak karena stok, jangan diubah-ubah. Sisihkan nota dan panggil pemilik.</li>
+  </ol>
+</section>
+
+<section class="page">
+  <h1>QRIS, Transfer, dan Barang Terbatas</h1>
+  <div class="warn">Aplikasi <b>tidak memeriksa bank</b>. Mencatat QRIS atau transfer di aplikasi bukan bukti uang masuk.</div>
+  <ol>
+    <li>Di dialog pembayaran tekan <b class="k">Tambah QRIS / transfer</b>, pilih <b>Metode</b>, isi <b>Nominal</b>.</li>
+    <li><b>Lihat sendiri dana masuk</b> di aplikasi penyedia atau mutasi toko. Tangkapan layar milik pembeli tidak cukup.</li>
+    <li>Isi <b>Nomor referensi</b> dari bukti penerimaan, lalu <b class="k">Selesaikan</b>.</li>
+    <li>Bayar sebagian tunai dan sebagian non-tunai boleh; isi sisanya di <b>Uang diterima</b>.</li>
+    <li>Dana sudah masuk tetapi penjualan gagal: <b>jangan menagih ulang</b>. Periksa <b>Penjualan</b> dan spanduk. Bila memang tidak tercatat, catat ulang atau kembalikan dananya dan lapor pemilik.</li>
+  </ol>
+
+  <h2>Rokok, tembakau, cerutu, rokok elektronik</h2>
+  <p>Aturan (PP 28/2024 Pasal 434): tidak boleh dijual kepada orang di bawah <b>21 tahun</b> dan <b>perempuan hamil</b>; rokok biasa tidak boleh dijual <b>per batang</b>.</p>
+  <ol>
+    <li>Pastikan pembeli memenuhi syarat <b>sebelum</b> mencentang <b>Pembeli berusia 21 tahun ke atas dan memenuhi syarat</b>.</li>
+    <li>Ragu, atau pembeli tidak mau memastikan usia: <b>tolak</b> dengan sopan. Barang lain tetap boleh dijual.</li>
+    <li>Jangan mencatat atau memotret KTP.</li>
+    <li>Jangan menjual batangan, dan jangan menjualnya lewat barang lain di aplikasi.</li>
+  </ol>
+
+  <h2>Dilarang</h2>
+  <ul>
+    <li>Memakai akun orang lain atau memberi tahu password.</li>
+    <li>Menerima uang tanpa memasukkan penjualan (kecuali nota manual saat sistem mati).</li>
+    <li>Mengembalikan uang atau mengambil uang laci tanpa dicatat pemegang izin.</li>
+    <li>Menghapus data browser atau mematikan perangkat saat ada transaksi belum pasti.</li>
+  </ul>
+  <p class="meta">Saya sudah membaca dan memahami SOP ini. Nama: <span class="fill"></span> Tanggal: <span class="fill"></span> Paraf: <span class="fill"></span></p>
+</section>
+
+<section class="page">
+  <h1>Lampiran Pemilik</h1>
+  <h2>Setiap hari</h2>
+  <ul>
+    <li><b>Shift → Semua shift:</b> periksa selisih dan catatannya; tombol <b class="k">Kas</b> menampilkan kas manual tiap shift.</li>
+    <li><b>Penjualan / Laporan:</b> periksa retur, dan cocokkan QRIS serta transfer per cara bayar dengan mutasi bank.</li>
+    <li><b>Dashboard:</b> stok menipis.</li>
+    <li>Bila ada nota manual: pastikan semua nomor tercentang dan berurutan.</li>
+  </ul>
+  <h2>Retur, koreksi dan kas (pemegang izin)</h2>
+  <table>
+    <tr><th style="width:36%">Kejadian</th><th>Langkah</th></tr>
+    <tr><td>Pembeli mengembalikan barang</td><td>Periksa barangnya. Rincian penjualan → <b class="k">Retur</b>: isi layak jual atau rusak. <b>Tidak bisa dibatalkan.</b> Cetak bukti dan minta paraf pembeli.</td></tr>
+    <tr><td>Salah ketik harga beli</td><td>Rincian pembelian → <b class="k">Koreksi harga</b>. Lakukan <b>sebelum</b> retur supplier.</td></tr>
+    <tr><td>Barang dikembalikan ke supplier</td><td>Rincian pembelian → <b class="k">Retur ke supplier</b>.</td></tr>
+    <tr><td>Uang keluar atau masuk laci</td><td>Shift → Kas laci → <b class="k">Catat kas</b>. Salah catat dibatalkan selama shift masih terbuka.</td></tr>
+    <tr><td>Kasir lupa menutup shift</td><td>Shift → <b class="k">Tutup darurat</b> dengan alasan.</td></tr>
+    <tr><td>Perangkat hilang / orang berhenti</td><td>Pengaturan → Pengguna: nonaktifkan atau reset password.</td></tr>
+  </table>
+  <h2>Daftar harga cetak (wajib untuk saat sistem mati)</h2>
+  <p>Simpan di kasir daftar harga barang yang sering dijual, per satuan. Perbarui setiap harga berubah. <b>Aplikasi belum bisa mencetak daftar ini</b>; buat dari file impor atau tulis tangan.</p>
+  <h2>Cadangan data dan pemeriksaan (di komputer server, folder be-pos, lewat Git Bash)</h2>
+  <p>Cadangan harian, lalu salin ke luar komputer (USB atau penyimpanan lain). Frasa disimpan terpisah; tanpa frasa cadangan tidak bisa dibuka.</p>
+  <code>BACKUP_PASSPHRASE='frasa panjang rahasia' bash scripts/backup.sh D:/cadangan-pos</code>
+  <p>Pemeriksaan kecocokan stok dan uang. Hasil yang baik: <b>rekonsiliasi bersih</b>. Bila muncul SELISIH, jangan mengubah data; catat dan minta bantuan teknis.</p>
+  <code>MSYS_NO_PATHCONV=1 docker compose exec -e DATABASE_URL='postgres://pos_app:SANDI_POS_APP@postgres:5432/pos?sslmode=disable' api /app/reconcile</code>
+  <p>Memulihkan data: lihat README bagian Operasional. Cobalah memulihkan cadangan sekali sebelum toko dipakai.</p>
+</section>
+
+<section class="page">
+  <h1>Lembar Nota Manual</h1>
+  <p>Tanggal: <span class="fill"></span> Kasir: <span class="fill"></span> Mulai mati pukul: <span class="fill"></span></p>
+  <table class="nota">
+    <tr><th style="width:8%">No</th><th style="width:9%">Jam</th><th>Barang, satuan, jumlah, harga</th><th style="width:14%">Total</th><th style="width:11%">Bayar</th><th style="width:15%">SL- dan ✓</th></tr>
+    <tr><td>1</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>2</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>3</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>4</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>5</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>6</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>7</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>8</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>9</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>10</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>11</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>12</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>13</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>14</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>15</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>16</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>17</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>18</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>19</td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>20</td><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+  <p>Jumlah tunai: <span class="fill"></span> Jumlah non-tunai: <span class="fill"></span></p>
+  <p>Semua sudah dimasukkan — paraf kasir: <span class="fill"></span> paraf pemilik: <span class="fill"></span></p>
+</section>
+
+</body>
+</html>
