@@ -74,7 +74,7 @@ func live(c *gin.Context) { httpx.Data(c, http.StatusOK, gin.H{"status": "ok"}) 
 // @Router   /health/ready [get]
 func ready(d httpx.Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if err := db.CheckSchema(c.Request.Context(), d.Pool, migrations.SQL); err != nil {
+		if err := db.CheckSchema(c.Request.Context(), d.Pool, migrations.Files); err != nil {
 			httpx.Fail(c, httpx.NewError(http.StatusServiceUnavailable, "NOT_READY", "Layanan belum siap."))
 			return
 		}

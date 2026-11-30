@@ -15,7 +15,7 @@ func reconciled(t *testing.T, a *testkit.App) {
 	t.Helper()
 	var checks []inventory.Check
 	checks = append(append(append(checks, purchasing.Checks...), cashier.Checks...), sales.Checks...)
-	got, err := inventory.Reconcile(t.Context(), a.Pool, checks...)
+	got, err := inventory.Reconcile(a.Ctx(), a.Pool, checks...)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("rekonsiliasi: %v %v", got, err)
 	}
@@ -64,7 +64,7 @@ func TestMixedUnitCheckout(t *testing.T) {
 		t.Fatalf("kas: %s", got.Body)
 	}
 	for _, sql := range []string{`UPDATE sales SET total_rp=1`, `DELETE FROM sale_items`, `UPDATE sale_payments SET amount_rp=1`} {
-		if _, err := shop.App.Pool.Exec(t.Context(), sql); err == nil {
+		if _, err := shop.App.Pool.Exec(shop.App.Ctx(), sql); err == nil {
 			t.Errorf("%s harus ditolak", sql)
 		}
 	}
@@ -286,7 +286,7 @@ func TestPolicyChangeDuringCheckout(t *testing.T) {
 			t.Fatalf("iterasi %d: %d %s", i, sale.Status, sale.Body)
 		}
 	}
-	if n := count(t, shop.App, `SELECT count(*) FROM sales s JOIN store_settings st ON true
+	if n := count(t, shop.App, `SELECT count(*) FROM sales s JOIN outlets st ON st.business_id=s.business_id
 		WHERE s.policy_version >= st.policy_version`); n != 0 {
 		t.Fatalf("penjualan memakai aturan yang belum berlaku: %d", n)
 	}

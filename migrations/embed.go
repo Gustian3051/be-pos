@@ -1,7 +1,8 @@
-// Package migrations menanam skema ke dalam binary.
+// Package migrations menanam berkas migrasi ke dalam binary. Berkas yang sudah
+// dirilis tidak boleh diubah; perubahan struktur ditambahkan sebagai berkas baru.
 package migrations
 
-import _ "embed"
+import "embed"
 
-//go:embed main.sql
-var SQL string
+//go:embed *.sql
+var Files embed.FS

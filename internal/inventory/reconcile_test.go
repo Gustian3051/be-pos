@@ -9,7 +9,7 @@ import (
 
 func checks(t *testing.T, a *testkit.App) map[string]int {
 	t.Helper()
-	mismatches, err := inventory.Reconcile(t.Context(), a.Pool)
+	mismatches, err := inventory.Reconcile(a.Ctx(), a.Pool)
 	if err != nil {
 		t.Fatal(err)
 	}

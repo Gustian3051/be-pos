@@ -1,12 +1,10 @@
 package auth_test
 
 import (
-	"context"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/pos/backend/internal/auth"
 	"github.com/pos/backend/internal/testkit"
 )
 
@@ -189,25 +187,11 @@ func TestRolesSeed(t *testing.T) {
 	}
 }
 
-func TestBootstrapOwnerOnlyOnce(t *testing.T) {
-	a := testkit.NewApp(t)
-	ctx := context.Background()
-	if err := auth.BootstrapOwner(ctx, a.Pool, "pemilik", "Pemilik", "sandi-pemilik-1"); err != nil {
-		t.Fatal(err)
-	}
-	if _, r := a.Login("pemilik", "sandi-pemilik-1"); r.Status != 200 {
-		t.Fatalf("login bootstrap %d %s", r.Status, r.Body)
-	}
-	if err := auth.BootstrapOwner(ctx, a.Pool, "pemilik2", "Dua", "sandi-pemilik-1"); err == nil {
-		t.Fatal("bootstrap kedua harus ditolak")
-	}
-}
-
 func TestRuntimeRoleCannotRewriteAudit(t *testing.T) {
 	a := testkit.NewApp(t)
 	a.As("OWNER")
 	for _, sql := range []string{`UPDATE audit_logs SET action='x'`, `DELETE FROM audit_logs`} {
-		if _, err := a.Pool.Exec(t.Context(), sql); err == nil {
+		if _, err := a.Pool.Exec(a.Ctx(), sql); err == nil {
 			t.Errorf("%s harus ditolak", sql)
 		}
 	}

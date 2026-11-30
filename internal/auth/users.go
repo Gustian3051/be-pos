@@ -13,7 +13,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/pos/backend/internal/audit"
 	"github.com/pos/backend/internal/platform/db"
@@ -28,6 +27,9 @@ const (
 var usernamePattern = regexp.MustCompile(`^[a-z0-9._-]{3,50}$`)
 
 func normalizeUsername(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+
+// ValidPassword memeriksa aturan password untuk perintah operator.
+func ValidPassword(password string) error { return validPassword("password", password) }
 
 func validPassword(field, password string) error {
 	if len(password) < minPasswordLen || len(password) > maxPasswordLen {
@@ -110,7 +112,8 @@ func insertUser(ctx context.Context, tx pgx.Tx, username, displayName, password 
 
 // lockOwners menserialisasi perubahan keanggotaan OWNER.
 func lockOwners(ctx context.Context, tx pgx.Tx) error {
-	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('pos.owners'))`)
+	// Baris usaha sendiri, sehingga usaha lain tidak ikut mengantre.
+	_, err := tx.Exec(ctx, `SELECT 1 FROM businesses WHERE id = app_business_id() FOR NO KEY UPDATE`)
 	return err
 }
 
@@ -119,41 +122,6 @@ func activeOwners(ctx context.Context, tx pgx.Tx) (int, error) {
 	err := tx.QueryRow(ctx, `SELECT count(*) FROM users u JOIN user_roles ur ON ur.user_id=u.id
 		JOIN roles r ON r.id=ur.role_id WHERE r.code='OWNER' AND u.is_active`).Scan(&n)
 	return n, err
-}
-
-// BootstrapOwner membuat OWNER pertama. Ditolak bila sudah ada owner aktif.
-func BootstrapOwner(ctx context.Context, pool *pgxpool.Pool, username, displayName, password string) error {
-	username = normalizeUsername(username)
-	if !usernamePattern.MatchString(username) {
-		return httpx.Invalid("username", "3-50 karakter: huruf, angka, titik, strip")
-	}
-	displayName, err := validDisplayName(displayName)
-	if err != nil {
-		return err
-	}
-	if err := validPassword("password", password); err != nil {
-		return err
-	}
-	return db.InTx(ctx, pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
-		if err := lockOwners(ctx, tx); err != nil {
-			return err
-		}
-		n, err := activeOwners(ctx, tx)
-		if err != nil {
-			return err
-		}
-		if n > 0 {
-			return httpx.Conflict("OWNER_EXISTS", "Owner aktif sudah ada.")
-		}
-		id, err := insertUser(ctx, tx, username, displayName, password)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO user_roles(user_id,role_id) SELECT $1,id FROM roles WHERE code='OWNER'`, id); err != nil {
-			return err
-		}
-		return audit.Append(ctx, tx, audit.Event{Action: "user.bootstrap_owner", EntityType: "user", EntityID: &id})
-	})
 }
 
 // @Summary  Daftar pengguna

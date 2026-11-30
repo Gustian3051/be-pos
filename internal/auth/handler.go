@@ -3,6 +3,8 @@ package auth
 import (
 	"errors"
 	"net/http"
+	"strings"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -16,6 +18,8 @@ import (
 type handler struct {
 	d       httpx.Deps
 	limiter *limiter
+	// addresses menahan tebakan massal yang berganti identitas.
+	addresses *limiter
 	// dummyHash menyamakan waktu respons untuk username yang tidak ada.
 	dummyHash string
 }
@@ -26,7 +30,8 @@ func Register(rg *gin.RouterGroup, d httpx.Deps) {
 	if err != nil {
 		panic(err)
 	}
-	h := &handler{d: d, limiter: newLimiter(d.Cfg.LoginRateLimit, d.Cfg.LoginRateWindow), dummyHash: dummy}
+	h := &handler{d: d, limiter: newLimiter(d.Cfg.LoginRateLimit, d.Cfg.LoginRateWindow),
+		addresses: newLimiter(d.Cfg.LoginAddressLimit, d.Cfg.LoginRateWindow), dummyHash: dummy}
 	rg.POST("/auth/login", h.login)
 	g := rg.Group("", Authenticate(d))
 	g.GET("/auth/me", h.me)
@@ -40,8 +45,11 @@ func Register(rg *gin.RouterGroup, d httpx.Deps) {
 	admin.GET("/roles", h.listRoles)
 }
 
+// LoginRequest: karyawan mengisi code dan username; pemilik utama boleh email.
 type LoginRequest struct {
-	Username string `json:"username"`
+	Code     string `json:"code,omitempty"`
+	Username string `json:"username,omitempty"`
+	Email    string `json:"email,omitempty"`
 	Password string `json:"password"`
 }
 
@@ -52,14 +60,16 @@ type SessionUser struct {
 }
 
 type SessionResponse struct {
-	User        SessionUser `json:"user"`
-	Permissions []string    `json:"permissions"`
-	CSRFToken   string      `json:"csrf_token"`
-	Timezone    string      `json:"timezone"`
+	User        SessionUser  `json:"user"`
+	Permissions []string     `json:"permissions"`
+	CSRFToken   string       `json:"csrf_token"`
+	Timezone    string       `json:"timezone"`
+	Business    BusinessInfo `json:"business"`
+	Outlet      OutletInfo   `json:"outlet"`
 }
 
 func session(a Actor) SessionResponse {
-	return SessionResponse{SessionUser{a.UserID, a.Username, a.DisplayName}, a.permissionList(), a.csrf, a.Timezone}
+	return SessionResponse{SessionUser{a.UserID, a.Username, a.DisplayName}, a.permissionList(), a.csrf, a.Timezone, a.Business, a.Outlet}
 }
 
 func (h *handler) cookie(c *gin.Context, value string, maxAge int) {
@@ -70,7 +80,7 @@ func (h *handler) cookie(c *gin.Context, value string, maxAge int) {
 }
 
 var (
-	errCredentials = httpx.NewError(http.StatusUnauthorized, "INVALID_CREDENTIALS", "Username atau password salah.")
+	errCredentials = httpx.NewError(http.StatusUnauthorized, "INVALID_CREDENTIALS", "Kode toko, username atau password salah.")
 	errRateLimited = httpx.NewError(http.StatusTooManyRequests, "RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi nanti.")
 )
 
@@ -94,17 +104,36 @@ func (h *handler) login(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	username := normalizeUsername(in.Username)
+	// Ditolak sebelum mencari akun: kalau sesudahnya, lama jawaban membedakan akun
+	// yang ada (tanpa hashing) dari yang tidak ada.
+	if len(in.Password) > maxPasswordLen {
+		httpx.Fail(c, errCredentials)
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	code, username := strings.ToUpper(strings.TrimSpace(in.Code)), normalizeUsername(in.Username)
+	identity := "email|" + email
+	if email == "" {
+		identity = code + "|" + username
+	}
 	now := h.d.Clock.Now()
-	if !h.limiter.allow(c.ClientIP()+"|"+username, now) {
+	if !h.addresses.allow(c.ClientIP(), now) || !h.limiter.allow(c.ClientIP()+"|"+identity, now) {
 		httpx.Fail(c, errRateLimited)
 		return
 	}
+	var scope db.Scope
 	var userID uuid.UUID
 	var hash string
-	var active bool
-	err := h.d.Pool.QueryRow(ctx, `SELECT id,password_hash,is_active FROM users WHERE username=$1`, username).
-		Scan(&userID, &hash, &active)
+	var usable bool
+	query, args := `SELECT business_id,outlet_id,user_id,password_hash,usable FROM auth_lookup_login($1,$2)`, []any{code, username}
+	if email != "" {
+		query, args = `SELECT business_id,outlet_id,user_id,password_hash,usable FROM auth_lookup_email($1)`, []any{email}
+	}
+	// Teks dengan karakter kontrol tidak mungkin cocok dan ditolak database.
+	err := pgx.ErrNoRows
+	if !strings.ContainsFunc(code+username+email, unicode.IsControl) {
+		err = h.d.Pool.QueryRow(ctx, query, args...).Scan(&scope.Business, &scope.Outlet, &userID, &hash, &usable)
+	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		VerifyPassword(h.dummyHash, in.Password)
@@ -114,10 +143,13 @@ func (h *handler) login(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	if len(in.Password) > maxPasswordLen || !VerifyPassword(hash, in.Password) || !active {
+	// Usaha ditangguhkan dan akun nonaktif dijawab sama dengan password salah.
+	if !VerifyPassword(hash, in.Password) || !usable {
 		httpx.Fail(c, errCredentials)
 		return
 	}
+	ctx = db.WithScope(ctx, scope)
+	c.Request = c.Request.WithContext(ctx)
 	token, err := newToken()
 	if err != nil {
 		httpx.Fail(c, err)
@@ -127,8 +159,8 @@ func (h *handler) login(c *gin.Context) {
 	err = db.InTx(ctx, h.d.Pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		// Rotasi: sesi lama pada browser ini tidak berlaku lagi.
 		if previous != "" {
-			if _, err := tx.Exec(ctx, `UPDATE auth_sessions SET revoked_at=$2 WHERE token_hash=$1 AND revoked_at IS NULL`,
-				tokenHash(previous), now); err != nil {
+			// Lewat fungsi sempit: sesi lama bisa milik usaha lain.
+			if _, err := tx.Exec(ctx, `SELECT auth_revoke_token($1,$2)`, tokenHash(previous), now); err != nil {
 				return err
 			}
 		}

@@ -13,7 +13,7 @@ import (
 // tidak sama sekali. Rencana berisi kesalahan dikembalikan bersama galatnya.
 func Import(ctx context.Context, tx pgx.Tx, d httpx.Deps, actor auth.Actor, rows []Row, source string) (Plan, error) {
 	// Dua impor bersamaan dijalankan bergantian, yang kedua melihat hasil pertama.
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('product.import'))`); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM businesses WHERE id = app_business_id() FOR NO KEY UPDATE`); err != nil {
 		return Plan{}, err
 	}
 	have, err := existing(ctx, tx)

@@ -33,6 +33,7 @@ func Config(url string) (*pgxpool.Config, error) {
 	cfg.ConnConfig.RuntimeParams["lock_timeout"] = "5000"
 	cfg.ConnConfig.RuntimeParams["statement_timeout"] = "30000"
 	cfg.ConnConfig.RuntimeParams["timezone"] = "UTC"
+	cfg.PrepareConn = applyScope
 	return cfg, nil
 }
 

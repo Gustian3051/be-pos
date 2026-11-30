@@ -274,7 +274,7 @@ func (h *handler) applyReturn(ctx context.Context, tx pgx.Tx, actor auth.Actor, 
 	}
 
 	var sequence int64
-	if err := tx.QueryRow(ctx, `SELECT nextval('purchase_return_number_seq')`).Scan(&sequence); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT next_number('purchase_return')`).Scan(&sequence); err != nil {
 		return none, err
 	}
 	id, number, now := uuid.New(), fmt.Sprintf("PR-%06d", sequence), h.d.Clock.Now()

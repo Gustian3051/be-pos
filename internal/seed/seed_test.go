@@ -1,7 +1,6 @@
 package seed_test
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -25,7 +24,7 @@ func counts(t *testing.T, a *testkit.App) (users, products, registers, suppliers
 func TestSeed(t *testing.T) {
 	a := testkit.NewApp(t)
 	// Pool runtime (pos_app): seed harus jalan dengan hak yang sama dengan aplikasi.
-	first, err := seed.Run(context.Background(), a.Pool, clock.Real{}, password)
+	first, err := seed.Run(a.Ctx(), a.Pool, clock.Real{}, password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,12 +68,12 @@ func TestSeed(t *testing.T) {
 	if multi < 3 || bulk < 4 || stocked < 25 || barcodes < 20 {
 		t.Errorf("ragam: multi %d curah %d berstok %d barcode %d", multi, bulk, stocked, barcodes)
 	}
-	if got, err := inventory.Reconcile(t.Context(), a.Pool); err != nil || len(got) != 0 {
+	if got, err := inventory.Reconcile(a.Ctx(), a.Pool); err != nil || len(got) != 0 {
 		t.Errorf("rekonsiliasi: %v %v", got, err)
 	}
 
 	// Jalan kedua tidak menggandakan apa pun dan tidak mengganti password.
-	again, err := seed.Run(context.Background(), a.Pool, clock.Real{}, "password-lain-999")
+	again, err := seed.Run(a.Ctx(), a.Pool, clock.Real{}, "password-lain-999")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +88,7 @@ func TestSeed(t *testing.T) {
 
 func TestSeedRefusals(t *testing.T) {
 	a := testkit.NewApp(t)
-	if _, err := seed.Run(context.Background(), a.Pool, clock.Real{}, "pendek"); err == nil {
+	if _, err := seed.Run(a.Ctx(), a.Pool, clock.Real{}, "pendek"); err == nil {
 		t.Error("password pendek diterima")
 	}
 	// Toko yang sudah berjualan tidak boleh diisi data contoh.
@@ -100,7 +99,7 @@ func TestSeedRefusals(t *testing.T) {
 		t.Fatal(r.Body)
 	}
 	before, _, _, _ := counts(t, a)
-	if _, err := seed.Run(context.Background(), a.Pool, clock.Real{}, password); err == nil || !strings.Contains(err.Error(), "penjualan") {
+	if _, err := seed.Run(a.Ctx(), a.Pool, clock.Real{}, password); err == nil || !strings.Contains(err.Error(), "penjualan") {
 		t.Errorf("toko berjualan: %v", err)
 	}
 	if after, _, _, _ := counts(t, a); after != before {

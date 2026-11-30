@@ -214,12 +214,12 @@ func TestHistoryLocksStructureAndLedgerIsImmutable(t *testing.T) {
 	}
 	for _, sql := range []string{`UPDATE stock_movements SET base_delta=0`, `DELETE FROM stock_movements`,
 		`UPDATE stock_operations SET reason='x'`, `DELETE FROM stock_operation_items`} {
-		if _, err := a.Pool.Exec(t.Context(), sql); err == nil {
+		if _, err := a.Pool.Exec(a.Ctx(), sql); err == nil {
 			t.Errorf("%s harus ditolak", sql)
 		}
 	}
 	// Bucket yang tidak sama dengan saldo dasar ditolak saat commit.
-	if _, err := a.Pool.Exec(t.Context(), `UPDATE inventory_buckets SET quantity=quantity+1 WHERE product_id=$1`, p.ID); err == nil {
+	if _, err := a.Pool.Exec(a.Ctx(), `UPDATE inventory_buckets SET quantity=quantity+1 WHERE product_id=$1`, p.ID); err == nil {
 		t.Error("bucket tidak konsisten diterima")
 	}
 }

@@ -195,8 +195,18 @@ func (h *handler) checkout(ctx context.Context, tx pgx.Tx, actor auth.Actor, in 
 			return out, err
 		}
 	}
+	// Semua pekerjaan berat diselesaikan sebelum nomor diambil: penghitungnya
+	// mengunci seluruh kasir usaha ini sampai commit. Karena itu stok ditulis
+	// dulu, dan pemeriksaan tertundanya dijalankan sekarang, bukan saat commit.
+	versions, err := inventory.Save(ctx, tx, "SALE", saleID, states, moves)
+	if err != nil {
+		return out, err
+	}
+	if _, err := tx.Exec(ctx, `SET CONSTRAINTS inventories_buckets_match, inventory_buckets_match IMMEDIATE`); err != nil {
+		return out, err
+	}
 	var sequence int64
-	if err := tx.QueryRow(ctx, `SELECT nextval('sale_number_seq')`).Scan(&sequence); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT next_number('sale')`).Scan(&sequence); err != nil {
 		return out, err
 	}
 	number := fmt.Sprintf("SL-%06d", sequence)
@@ -237,10 +247,6 @@ func (h *handler) checkout(ctx context.Context, tx pgx.Tx, actor auth.Actor, in 
 		}
 	}
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
-		return out, err
-	}
-	versions, err := inventory.Save(ctx, tx, "SALE", saleID, states, moves)
-	if err != nil {
 		return out, err
 	}
 	out.Affected = inventory.AffectedVersions(versions)

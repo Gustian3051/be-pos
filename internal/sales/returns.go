@@ -313,7 +313,7 @@ func (h *handler) applyReturn(ctx context.Context, tx pgx.Tx, actor auth.Actor, 
 	}
 
 	var sequence int64
-	if err := tx.QueryRow(ctx, `SELECT nextval('sale_return_number_seq')`).Scan(&sequence); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT next_number('sale_return')`).Scan(&sequence); err != nil {
 		return none, err
 	}
 	out := SaleReturn{ID: uuid.New(), Number: fmt.Sprintf("SR-%06d", sequence), SaleID: saleID, PostedAt: h.d.Clock.Now(),

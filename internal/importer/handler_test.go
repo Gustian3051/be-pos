@@ -75,7 +75,7 @@ func TestImportCheckThenSave(t *testing.T) {
 		(SELECT count(*) FROM audit_logs WHERE action='product.import')`).Scan(&history, &audits); err != nil || history != 4 || audits != 1 {
 		t.Fatalf("riwayat %d audit %d %v", history, audits, err)
 	}
-	if got, err := inventory.Reconcile(t.Context(), a.Pool); err != nil || len(got) != 0 {
+	if got, err := inventory.Reconcile(a.Ctx(), a.Pool); err != nil || len(got) != 0 {
 		t.Fatalf("rekonsiliasi: %v %v", got, err)
 	}
 
@@ -177,7 +177,7 @@ func TestImportManyRows(t *testing.T) {
 	if saved.Status != 201 || saved.Get("data", "products") != float64(2000) || took > 45*time.Second {
 		t.Fatalf("%d %s %s", saved.Status, took, saved.Body)
 	}
-	if got, err := inventory.Reconcile(t.Context(), a.Pool); err != nil || len(got) != 0 {
+	if got, err := inventory.Reconcile(a.Ctx(), a.Pool); err != nil || len(got) != 0 {
 		t.Fatalf("rekonsiliasi: %v %v", got, err)
 	}
 }

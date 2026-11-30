@@ -25,6 +25,7 @@ import (
 	"github.com/pos/backend/internal/platform/config"
 	"github.com/pos/backend/internal/platform/db"
 	"github.com/pos/backend/internal/platform/httpx"
+	"github.com/pos/backend/migrations"
 )
 
 func main() {
@@ -48,6 +49,9 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer pool.Close()
+	if err := db.CheckStartup(ctx, pool, migrations.Files); err != nil {
+		return err
+	}
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           app.New(httpx.Deps{Pool: pool, Cfg: cfg, Clock: clock.Real{}, Log: log}),

@@ -1,5 +1,12 @@
 basePath: /
 definitions:
+  auth.BusinessInfo:
+    properties:
+      code:
+        type: string
+      name:
+        type: string
+    type: object
   auth.ChangePasswordRequest:
     properties:
       current_password:
@@ -22,9 +29,20 @@ definitions:
     type: object
   auth.LoginRequest:
     properties:
+      code:
+        type: string
+      email:
+        type: string
       password:
         type: string
       username:
+        type: string
+    type: object
+  auth.OutletInfo:
+    properties:
+      id:
+        type: string
+      name:
         type: string
     type: object
   auth.ResetPasswordRequest:
@@ -54,8 +72,12 @@ definitions:
     type: object
   auth.SessionResponse:
     properties:
+      business:
+        $ref: '#/definitions/auth.BusinessInfo'
       csrf_token:
         type: string
+      outlet:
+        $ref: '#/definitions/auth.OutletInfo'
       permissions:
         items:
           type: string

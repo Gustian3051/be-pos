@@ -54,6 +54,11 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 	}
 	err = db.InTx(ctx, pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		out = Result{}
+		// Hak role runtime, agar query hanya melihat usaha pada scope walau
+		// pool tersambung sebagai pemilik skema.
+		if _, err := tx.Exec(ctx, `SET LOCAL ROLE pos_app`); err != nil {
+			return err
+		}
 		var sold bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sales)`).Scan(&sold); err != nil {
 			return err

@@ -7,7 +7,7 @@
 | Produk | Sembako POS (nama kerja) |
 | Target | Toko sembako, kelontong, retail dan grosir kecil |
 | Platform | Responsive web, mobile-first |
-| Cakupan awal | Satu toko, beberapa pengguna dan terminal kasir |
+| Cakupan awal | Banyak usaha berlangganan; tiap usaha satu toko dengan beberapa pengguna dan terminal kasir |
 
 Dokumen pendamping: [Architecture](architecture.md) · [Database Design](database-design.md) · [Business Rules](business-rules.md) · [API Specification](api-specification.md) · [Task Checklist](task-checklist.md).
 
@@ -86,6 +86,17 @@ Prioritas: MUST = wajib fase terkait; SHOULD = peningkatan sesudah core stabil.
 | FR-20 | F3 | SHOULD | Diskon berotorisasi, pengeluaran, kas masuk/keluar, laporan laba rugi operasional. |
 | FR-21 | F4 | SHOULD | Lot, expiry, FEFO, harga khusus, offline sync dan integrasi perangkat. |
 
+### Banyak usaha (ditambahkan 30-11-2026)
+
+Aplikasi dijual ke banyak toko. Rancangan: [multi-tenant foundation](superpowers/specs/2026-11-30-multi-tenant-foundation-design.md).
+
+- Data tiap usaha terpisah; ID milik usaha lain diperlakukan seperti tidak ada.
+- Karyawan masuk dengan kode toko + username; pemilik utama juga bisa dengan email.
+- Usaha dibuat, ditangguhkan dan dipulihkan oleh operator (perintah `business`).
+- Data sudah menandai cabang, tetapi tiap usaha baru punya satu.
+
+Belum ada: pendaftaran mandiri, paket dan penagihan, dashboard superadmin, banyak cabang, email lupa password.
+
 ## 6. Contoh domain
 
 | Produk (ilustrasi) | Base unit | Satuan jual | Harga contoh | Mode |
@@ -154,7 +165,7 @@ Sumber: [JDIH BPK — PP 28/2024](https://peraturan.bpk.go.id/details/294077/pp-
 
 ## 11. Keputusan dan pertanyaan terbuka
 
-Baseline yang dipilih tanpa konfirmasi eksplisit: satu toko, beberapa kasir, Next.js + Go + PostgreSQL, Docker Compose, IDR, timezone Asia/Jakarta, model online-first, pembayaran manual, weighted average, dan dua mode persediaan. Tidak mengikat versi dependency tertentu sebelum engineering spike.
+Baseline yang dipilih tanpa konfirmasi eksplisit (sejak 30-11-2026 "satu toko" diganti banyak usaha, lihat bagian 5): satu toko per usaha, beberapa kasir, Next.js + Go + PostgreSQL, Docker Compose, IDR, timezone Asia/Jakarta, model online-first, pembayaran manual, weighted average, dan dua mode persediaan. Tidak mengikat versi dependency tertentu sebelum engineering spike.
 
 Perlu keputusan pemilik: perangkat dan OS kasir, tipe scanner/printer, kebutuhan offline saat internet mati (LAN lokal tetap opsi), jumlah SKU dan volume, format struk, kebijakan retur, pajak/PKP, batas otorisasi harga, kebutuhan batch/expiry, kebijakan penyimpanan data dan lokasi deployment. Jika kebutuhan retur, perpajakan, expiry atau utang penting bagi operasional, naikkan prioritas sebelum rollout.
 

@@ -133,7 +133,7 @@ func Save(ctx context.Context, tx pgx.Tx, sourceType string, sourceID uuid.UUID,
 		}
 		for unit, quantity := range s.Buckets {
 			batch.Queue(`INSERT INTO inventory_buckets(product_id,product_unit_id,quantity) VALUES($1,$2,$3)
-				ON CONFLICT (product_unit_id) DO UPDATE SET quantity=excluded.quantity`, id, unit, quantity)
+				ON CONFLICT (outlet_id, product_unit_id) DO UPDATE SET quantity=excluded.quantity`, id, unit, quantity)
 		}
 	}
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {

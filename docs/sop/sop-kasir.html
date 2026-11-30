@@ -36,6 +36,7 @@
 
   <h2>1. Buka shift</h2>
   <ol>
+    <li>Masuk dengan <b>Kode toko</b>, <b>username</b> dan <b>password</b> Anda. Kode toko diingat perangkat.</li>
     <li>Hitung uang modal di laci.</li>
     <li>Buka menu <b class="k">Kasir</b>, pilih <b>Terminal</b>, isi <b>Modal awal tunai</b>, tekan <b class="k">Buka shift</b>.</li>
   </ol>
@@ -152,7 +153,7 @@
   <p>Cadangan harian, lalu salin ke luar komputer (USB atau penyimpanan lain). Frasa disimpan terpisah; tanpa frasa cadangan tidak bisa dibuka.</p>
   <code>BACKUP_PASSPHRASE='frasa panjang rahasia' bash scripts/backup.sh D:/cadangan-pos</code>
   <p>Pemeriksaan kecocokan stok dan uang. Hasil yang baik: <b>rekonsiliasi bersih</b>. Bila muncul SELISIH, jangan mengubah data; catat dan minta bantuan teknis.</p>
-  <code>MSYS_NO_PATHCONV=1 docker compose exec -e DATABASE_URL='postgres://pos_app:SANDI_POS_APP@postgres:5432/pos?sslmode=disable' api /app/reconcile</code>
+  <code>MSYS_NO_PATHCONV=1 docker compose exec -e DATABASE_URL='postgres://pos_owner:SANDI_POS_OWNER@postgres:5432/pos?sslmode=disable' api /app/reconcile</code>
   <p>Memulihkan data: lihat README bagian Operasional. Cobalah memulihkan cadangan sekali sebelum toko dipakai.</p>
 </section>
 

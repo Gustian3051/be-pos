@@ -61,7 +61,7 @@ func (b buyer) stock() (qty, value string) {
 
 func (b buyer) reconciled() {
 	b.t.Helper()
-	got, err := inventory.Reconcile(b.t.Context(), b.a.Pool, purchasing.Checks...)
+	got, err := inventory.Reconcile(b.a.Ctx(), b.a.Pool, purchasing.Checks...)
 	if err != nil || len(got) != 0 {
 		b.t.Fatalf("rekonsiliasi: %v %v", got, err)
 	}

@@ -1,5 +1,18 @@
--- Seluruh skema. Selama belum produksi, ubah file ini lalu buat ulang database.
--- Tabel schema_migrations dibuat oleh migrator.
+-- Struktur awal. Setelah dirilis berkas ini tidak diubah lagi: perubahan
+-- ditambahkan sebagai berkas bernomor berikutnya. Tabel schema_migrations
+-- dibuat oleh migrator. Penanda usaha, kunci gabungan dan Row Level Security
+-- dipasang oleh blok "Pemisahan antar usaha" di akhir berkas.
+
+-- ---------------------------------------------------------------- Usaha
+
+-- Satu usaha = satu pelanggan. Baris dibuat dan statusnya diubah operator.
+CREATE TABLE businesses (
+  id         uuid PRIMARY KEY,
+  code       text NOT NULL CONSTRAINT businesses_code_key UNIQUE CHECK (code ~ '^[A-HJ-NP-Z2-9]{6}$'),
+  name       text NOT NULL,
+  status     text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','SUSPENDED')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 
 -- ---------------------------------------------------------------- Auth & audit
 
@@ -8,11 +21,16 @@ CREATE TABLE users (
   username      text NOT NULL CONSTRAINT users_username_key UNIQUE CHECK (username = lower(btrim(username))),
   display_name  text NOT NULL,
   password_hash text NOT NULL,
+  -- Hanya akun pemilik utama; diisi operator, tidak lewat layar toko.
+  email         text,
   is_active     boolean NOT NULL DEFAULT true,
   version       bigint NOT NULL DEFAULT 1,
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now()
 );
+
+-- Satu-satunya kolom teks yang unik lintas usaha: dipakai untuk masuk.
+CREATE UNIQUE INDEX users_email_key ON users (lower(email));
 
 CREATE TABLE roles (
   id   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -109,8 +127,10 @@ CREATE TABLE idempotency_keys (
   PRIMARY KEY (actor_id, operation, key)
 );
 
-CREATE TABLE store_settings (
-  id                        smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+-- Cabang. Diluncurkan satu cabang per usaha; kelayakan barang terbatas
+-- melekat pada cabang karena aturannya menurut lokasi.
+CREATE TABLE outlets (
+  id                        uuid PRIMARY KEY,
   name                      text NOT NULL,
   address                   text NOT NULL DEFAULT '',
   timezone                  text NOT NULL,
@@ -119,7 +139,6 @@ CREATE TABLE store_settings (
   policy_reviewed_at        timestamptz,
   version                   bigint NOT NULL DEFAULT 1
 );
-INSERT INTO store_settings(name, timezone) VALUES ('Toko', 'Asia/Jakarta');
 
 CREATE TABLE registers (
   id        uuid PRIMARY KEY,
@@ -138,7 +157,6 @@ CREATE TABLE categories (
   is_active        boolean NOT NULL DEFAULT true,
   version          bigint NOT NULL DEFAULT 1
 );
-CREATE UNIQUE INDEX categories_name_key ON categories (lower(name));
 
 CREATE TABLE brands (
   id        uuid PRIMARY KEY,
@@ -146,7 +164,6 @@ CREATE TABLE brands (
   is_active boolean NOT NULL DEFAULT true,
   version   bigint NOT NULL DEFAULT 1
 );
-CREATE UNIQUE INDEX brands_name_key ON brands (lower(name));
 
 CREATE TABLE units (
   id        uuid PRIMARY KEY,
@@ -156,7 +173,6 @@ CREATE TABLE units (
   is_active boolean NOT NULL DEFAULT true,
   version   bigint NOT NULL DEFAULT 1
 );
-CREATE UNIQUE INDEX units_symbol_key ON units (lower(symbol));
 
 CREATE TABLE products (
   id               uuid PRIMARY KEY,
@@ -171,8 +187,6 @@ CREATE TABLE products (
   version          bigint NOT NULL DEFAULT 1,
   created_at       timestamptz NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX products_sku_key ON products (lower(sku));
-CREATE INDEX products_name_idx ON products (lower(name), id);
 CREATE INDEX products_category_idx ON products (category_id);
 CREATE INDEX products_brand_idx ON products (brand_id);
 
@@ -227,18 +241,24 @@ CREATE TABLE product_price_history (
 );
 
 CREATE TABLE inventories (
-  product_id uuid PRIMARY KEY REFERENCES products(id),
+  outlet_id  uuid NOT NULL,
+  product_id uuid NOT NULL REFERENCES products(id),
   base_qty   numeric(20,6) NOT NULL DEFAULT 0 CHECK (base_qty >= 0),
   value_rp   bigint NOT NULL DEFAULT 0 CHECK (value_rp >= 0),
   version    bigint NOT NULL DEFAULT 1 CHECK (version > 0),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (base_qty <> 0 OR value_rp = 0)
+  CHECK (base_qty <> 0 OR value_rp = 0),
+  -- Barang di depan: saldo dicari menurut barang tanpa menyebut cabang.
+  PRIMARY KEY (product_id, outlet_id)
 );
 
 CREATE TABLE inventory_buckets (
-  product_unit_id uuid PRIMARY KEY,
-  product_id      uuid NOT NULL REFERENCES inventories(product_id),
+  outlet_id       uuid NOT NULL,
+  product_unit_id uuid NOT NULL,
+  product_id      uuid NOT NULL,
   quantity        bigint NOT NULL CHECK (quantity >= 0),
+  PRIMARY KEY (product_unit_id, outlet_id),
+  FOREIGN KEY (outlet_id, product_id) REFERENCES inventories (outlet_id, product_id),
   FOREIGN KEY (product_id, product_unit_id) REFERENCES product_units (product_id, id)
 );
 CREATE INDEX inventory_buckets_product_idx ON inventory_buckets (product_id);
@@ -324,14 +344,19 @@ CREATE INDEX stock_movements_source_idx ON stock_movements (source_type, source_
 CREATE FUNCTION assert_buckets_match() RETURNS trigger LANGUAGE plpgsql AS $fn$
 DECLARE
   pid uuid;
+  oid uuid;
 BEGIN
-  IF TG_OP = 'DELETE' THEN pid := OLD.product_id; ELSE pid := NEW.product_id; END IF;
+  IF TG_OP = 'DELETE' THEN
+    pid := OLD.product_id; oid := OLD.outlet_id;
+  ELSE
+    pid := NEW.product_id; oid := NEW.outlet_id;
+  END IF;
   IF EXISTS (
     SELECT 1 FROM inventories i JOIN products p ON p.id = i.product_id
-    WHERE i.product_id = pid AND p.inventory_mode = 'PACKAGED'
+    WHERE i.product_id = pid AND i.outlet_id = oid AND p.inventory_mode = 'PACKAGED'
       AND i.base_qty <> (SELECT coalesce(sum(b.quantity * pu.factor), 0)
                          FROM inventory_buckets b JOIN product_units pu ON pu.id = b.product_unit_id
-                         WHERE b.product_id = pid)
+                         WHERE b.product_id = pid AND b.outlet_id = oid)
   ) THEN
     RAISE EXCEPTION 'bucket produk % tidak sama dengan saldo', pid USING ERRCODE = '23514';
   END IF;
@@ -391,7 +416,6 @@ CREATE INDEX cash_movements_session_idx ON cash_movements (cashier_session_id, c
 
 -- --------------------------------------------------------------- Pembelian
 
-CREATE SEQUENCE purchase_number_seq;
 
 CREATE TABLE purchases (
   id                     uuid PRIMARY KEY,
@@ -439,7 +463,6 @@ CREATE INDEX purchase_payments_purchase_idx ON purchase_payments (purchase_id);
 
 -- --------------------------------------------------------------- Penjualan
 
-CREATE SEQUENCE sale_number_seq;
 
 CREATE TABLE sales (
   id                     uuid PRIMARY KEY,
@@ -502,7 +525,6 @@ CREATE UNIQUE INDEX sale_payments_one_cash ON sale_payments (sale_id) WHERE meth
 -- Semua dokumen di bawah hanya ditambah, tidak pernah diubah. Dokumen asal
 -- (sales, purchases) juga tidak disentuh.
 
-CREATE SEQUENCE cash_entry_number_seq;
 CREATE TABLE cash_entries (
   id                  uuid PRIMARY KEY,
   number              text NOT NULL UNIQUE,
@@ -519,7 +541,6 @@ CREATE TABLE cash_entries (
 CREATE INDEX cash_entries_session_idx ON cash_entries (cashier_session_id, posted_at);
 CREATE INDEX cash_entries_posted_idx ON cash_entries (posted_at);
 
-CREATE SEQUENCE sale_return_number_seq;
 CREATE TABLE sale_returns (
   id                  uuid PRIMARY KEY,
   number              text NOT NULL UNIQUE,
@@ -557,7 +578,6 @@ CREATE TABLE sale_return_payments (
 );
 CREATE INDEX sale_return_payments_return_idx ON sale_return_payments (return_id);
 
-CREATE SEQUENCE purchase_return_number_seq;
 CREATE TABLE purchase_returns (
   id                  uuid PRIMARY KEY,
   number              text NOT NULL UNIQUE,
@@ -595,7 +615,6 @@ CREATE TABLE purchase_return_payments (
 );
 CREATE INDEX purchase_return_payments_return_idx ON purchase_return_payments (return_id);
 
-CREATE SEQUENCE purchase_correction_number_seq;
 CREATE TABLE purchase_corrections (
   id                  uuid PRIMARY KEY,
   number              text NOT NULL UNIQUE,
@@ -628,18 +647,184 @@ CREATE TABLE purchase_correction_items (
   CHECK (new_cost_rp <> old_cost_rp)
 );
 
+-- ------------------------------------------------------- Pemisahan antar usaha
+-- Aplikasi menyetel app.business_id dan app.outlet_id pada setiap koneksi.
+-- Kosong berarti belum ditetapkan: tidak ada baris yang terlihat atau tertulis.
+-- RLS sengaja tidak dipaksakan atas pemilik skema, agar migrasi, perintah
+-- operator dan cadangan melihat semua usaha. Role runtime bukan pemilik.
+
+CREATE FUNCTION app_business_id() RETURNS uuid LANGUAGE sql STABLE AS
+  $fn$ SELECT NULLIF(current_setting('app.business_id', true), '')::uuid $fn$;
+CREATE FUNCTION app_outlet_id() RETURNS uuid LANGUAGE sql STABLE AS
+  $fn$ SELECT NULLIF(current_setting('app.outlet_id', true), '')::uuid $fn$;
+
+-- Nomor dokumen per usaha. Baris penghitung terkunci sampai commit, jadi
+-- dipanggil selambat mungkin dalam transaksi.
+CREATE TABLE number_counters (
+  kind  text NOT NULL,
+  value bigint NOT NULL
+);
+
+DO $tenancy$
+DECLARE
+  -- Semua tabel di luar daftar ini milik usaha.
+  system_tables CONSTANT text[] := ARRAY['businesses','roles','permissions','role_permissions','schema_migrations'];
+  outlet_tables CONSTANT text[] := ARRAY['registers','inventories','inventory_buckets','stock_operations',
+    'stock_operation_items','stock_movements','cashier_sessions','cash_movements','cash_entries',
+    'purchases','purchase_items','purchase_payments','sales','sale_items','sale_payments',
+    'sale_returns','sale_return_items','sale_return_payments',
+    'purchase_returns','purchase_return_items','purchase_return_payments',
+    'purchase_corrections','purchase_correction_items'];
+  t record;
+  f record;
+  cols text;
+  refcols text;
+  wanted smallint[];
+BEGIN
+  FOR t IN SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' AND NOT tablename = ANY(system_tables) LOOP
+    EXECUTE format('ALTER TABLE %I ADD COLUMN business_id uuid NOT NULL DEFAULT app_business_id() REFERENCES businesses(id)', t.name);
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=t.name AND column_name='id') THEN
+      EXECUTE format('ALTER TABLE %I ADD UNIQUE (business_id, id)', t.name);
+    END IF;
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t.name);
+    EXECUTE format('CREATE POLICY business_isolation ON %I USING (business_id = app_business_id()) WITH CHECK (business_id = app_business_id())', t.name);
+  END LOOP;
+
+  FOR t IN SELECT unnest(outlet_tables) AS name LOOP
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=t.name AND column_name='outlet_id') THEN
+      EXECUTE format('ALTER TABLE %I ADD COLUMN outlet_id uuid NOT NULL DEFAULT app_outlet_id()', t.name);
+    ELSE
+      EXECUTE format('ALTER TABLE %I ALTER COLUMN outlet_id SET DEFAULT app_outlet_id()', t.name);
+    END IF;
+    EXECUTE format('ALTER TABLE %I ADD FOREIGN KEY (business_id, outlet_id) REFERENCES outlets (business_id, id)', t.name);
+  END LOOP;
+
+  -- Pemeriksaan foreign key tidak tunduk pada RLS, jadi setiap rujukan antar
+  -- tabel usaha menyertakan business_id.
+  FOR f IN
+    SELECT c.conname, r.relname AS source, p.relname AS target, c.conrelid, c.confrelid, c.conkey, c.confkey,
+           c.condeferrable, c.condeferred
+    FROM pg_constraint c
+    JOIN pg_class r ON r.oid = c.conrelid
+    JOIN pg_class p ON p.oid = c.confrelid
+    WHERE c.contype = 'f' AND r.relnamespace = 'public'::regnamespace
+      AND NOT r.relname = ANY(system_tables) AND NOT p.relname = ANY(system_tables)
+      AND NOT EXISTS (SELECT 1 FROM unnest(c.conkey) k JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k WHERE a.attname='business_id')
+  LOOP
+    SELECT string_agg(quote_ident(a.attname), ', ' ORDER BY k.ord) INTO cols
+      FROM unnest(f.conkey) WITH ORDINALITY k(num, ord) JOIN pg_attribute a ON a.attrelid=f.conrelid AND a.attnum=k.num;
+    SELECT string_agg(quote_ident(a.attname), ', ' ORDER BY k.ord) INTO refcols
+      FROM unnest(f.confkey) WITH ORDINALITY k(num, ord) JOIN pg_attribute a ON a.attrelid=f.confrelid AND a.attnum=k.num;
+    SELECT array_agg(a.attnum) || f.confkey INTO wanted
+      FROM pg_attribute a WHERE a.attrelid = f.confrelid AND a.attname = 'business_id';
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint u WHERE u.conrelid = f.confrelid AND u.contype IN ('u','p')
+                   AND u.conkey @> wanted AND u.conkey <@ wanted) THEN
+      EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I UNIQUE (business_id, %s)', f.target,
+        left(f.target || '_ref_' || md5(refcols), 60), refcols);
+    END IF;
+    EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', f.source, f.conname);
+    EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY (business_id, %s) REFERENCES %I (business_id, %s)%s',
+      f.source, f.conname, cols, f.target, refcols,
+      CASE WHEN f.condeferred THEN ' DEFERRABLE INITIALLY DEFERRED' WHEN f.condeferrable THEN ' DEFERRABLE' ELSE '' END);
+  END LOOP;
+
+  -- Nilai teks pilihan pengguna unik per usaha, bukan lintas usaha: kalau
+  -- tidak, galat "sudah dipakai" membocorkan data usaha lain.
+  FOR f IN
+    SELECT c.conname, r.relname AS source,
+      (SELECT string_agg(quote_ident(a.attname), ', ' ORDER BY k.ord) FROM unnest(c.conkey) WITH ORDINALITY k(num, ord)
+         JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.num) AS cols
+    FROM pg_constraint c JOIN pg_class r ON r.oid = c.conrelid
+    WHERE c.contype = 'u' AND r.relnamespace = 'public'::regnamespace AND NOT r.relname = ANY(system_tables)
+      AND r.relname <> 'auth_sessions'
+      AND EXISTS (SELECT 1 FROM unnest(c.conkey) k JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k
+                  WHERE a.atttypid = 'text'::regtype)
+      AND NOT EXISTS (SELECT 1 FROM unnest(c.conkey) k JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k
+                      WHERE a.atttypid = 'uuid'::regtype)
+  LOOP
+    EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', f.source, f.conname);
+    EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I UNIQUE (business_id, %s)', f.source, f.conname, f.cols);
+  END LOOP;
+END
+$tenancy$;
+
+ALTER TABLE number_counters ADD PRIMARY KEY (business_id, kind);
+
+ALTER TABLE businesses ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_business ON businesses USING (id = app_business_id()) WITH CHECK (id = app_business_id());
+
+CREATE UNIQUE INDEX categories_name_key ON categories (business_id, lower(name));
+CREATE UNIQUE INDEX brands_name_key ON brands (business_id, lower(name));
+CREATE UNIQUE INDEX units_symbol_key ON units (business_id, lower(symbol));
+CREATE UNIQUE INDEX products_sku_key ON products (business_id, lower(sku));
+CREATE INDEX products_name_idx ON products (business_id, lower(name), id);
+CREATE INDEX audit_logs_business_idx ON audit_logs (business_id, created_at, id);
+CREATE INDEX sales_business_posted_idx ON sales (business_id, posted_at, id);
+CREATE INDEX purchases_business_posted_idx ON purchases (business_id, posted_at, id);
+
+CREATE FUNCTION next_number(p_kind text) RETURNS bigint LANGUAGE sql AS $fn$
+  INSERT INTO number_counters (kind, value) VALUES (p_kind, 1)
+  ON CONFLICT (business_id, kind) DO UPDATE SET value = number_counters.value + 1
+  RETURNING value
+$fn$;
+
+-- Satu-satunya akses sebelum usaha diketahui: fungsi sempit milik pemilik skema.
+CREATE FUNCTION auth_lookup_login(p_code text, p_username text)
+RETURNS TABLE (business_id uuid, outlet_id uuid, user_id uuid, password_hash text, usable boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $fn$
+  SELECT b.id, (SELECT o.id FROM outlets o WHERE o.business_id = b.id ORDER BY o.id LIMIT 1),
+         u.id, u.password_hash, u.is_active AND b.status = 'ACTIVE'
+  FROM businesses b JOIN users u ON u.business_id = b.id
+  WHERE b.code = upper(p_code) AND u.username = p_username
+$fn$;
+
+CREATE FUNCTION auth_lookup_email(p_email text)
+RETURNS TABLE (business_id uuid, outlet_id uuid, user_id uuid, password_hash text, usable boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $fn$
+  SELECT b.id, (SELECT o.id FROM outlets o WHERE o.business_id = b.id ORDER BY o.id LIMIT 1),
+         u.id, u.password_hash, u.is_active AND b.status = 'ACTIVE'
+  FROM users u JOIN businesses b ON b.id = u.business_id
+  WHERE lower(u.email) = lower(p_email)
+$fn$;
+
+CREATE FUNCTION auth_lookup_session(p_token_hash bytea)
+RETURNS TABLE (business_id uuid, outlet_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $fn$
+  SELECT b.id, (SELECT o.id FROM outlets o WHERE o.business_id = b.id ORDER BY o.id LIMIT 1)
+  FROM auth_sessions s JOIN businesses b ON b.id = s.business_id
+  WHERE s.token_hash = p_token_hash AND s.revoked_at IS NULL AND b.status = 'ACTIVE'
+$fn$;
+
+CREATE FUNCTION auth_revoke_token(p_token_hash bytea, p_at timestamptz) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $fn$
+  UPDATE auth_sessions SET revoked_at = p_at WHERE token_hash = p_token_hash AND revoked_at IS NULL
+$fn$;
+
+REVOKE ALL ON FUNCTION auth_lookup_login(text, text), auth_lookup_email(text),
+  auth_lookup_session(bytea), auth_revoke_token(bytea, timestamptz) FROM PUBLIC;
+
 -- Hak role runtime. Blok ini harus tetap berada di akhir file.
 DO $grants$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pos_app') THEN
     GRANT USAGE ON SCHEMA public TO pos_app;
     GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pos_app;
-    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pos_app;
+    GRANT EXECUTE ON FUNCTION auth_lookup_login(text, text), auth_lookup_email(text),
+      auth_lookup_session(bytea), auth_revoke_token(bytea, timestamptz) TO pos_app;
+    -- Status dan kode usaha hanya diubah operator. Hak ubah nama dibutuhkan
+    -- juga untuk mengunci baris usaha (SELECT ... FOR UPDATE).
+    REVOKE INSERT, UPDATE, DELETE ON businesses FROM pos_app;
+    GRANT UPDATE (name) ON businesses TO pos_app;
+    REVOKE INSERT, DELETE ON outlets FROM pos_app;
+    -- Email (dipakai masuk, unik lintas usaha) hanya ditulis operator.
+    REVOKE INSERT, UPDATE ON users FROM pos_app;
+    GRANT INSERT (id, business_id, username, display_name, password_hash, is_active) ON users TO pos_app;
+    GRANT UPDATE (display_name, password_hash, is_active, version, updated_at) ON users TO pos_app;
+    REVOKE DELETE ON number_counters FROM pos_app;
     REVOKE INSERT, UPDATE, DELETE ON schema_migrations FROM pos_app;
     REVOKE INSERT, UPDATE, DELETE ON roles, permissions, role_permissions FROM pos_app;
     REVOKE UPDATE, DELETE ON audit_logs FROM pos_app;
-    REVOKE DELETE ON idempotency_keys, store_settings FROM pos_app;
-    REVOKE INSERT ON store_settings FROM pos_app;
+    REVOKE DELETE ON idempotency_keys FROM pos_app;
     REVOKE UPDATE, DELETE ON stock_operations, stock_operation_items, stock_movements FROM pos_app;
     REVOKE UPDATE, DELETE ON cash_movements FROM pos_app;
     REVOKE UPDATE, DELETE ON purchases, purchase_items, purchase_payments FROM pos_app;

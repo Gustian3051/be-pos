@@ -22,7 +22,7 @@ func drawer(amount string) []JSON {
 
 func reconciled(t *testing.T, a *testkit.App) {
 	t.Helper()
-	got, err := inventory.Reconcile(t.Context(), a.Pool, purchasing.Checks...)
+	got, err := inventory.Reconcile(a.Ctx(), a.Pool, purchasing.Checks...)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("rekonsiliasi: %v %v", got, err)
 	}
@@ -83,7 +83,7 @@ func TestPostPurchase(t *testing.T) {
 		t.Fatalf("kasir lihat biaya: %d", r.Status)
 	}
 	for _, sql := range []string{`UPDATE purchases SET total_rp=1`, `DELETE FROM purchase_items`, `UPDATE purchase_payments SET amount_rp=1`} {
-		if _, err := a.Pool.Exec(t.Context(), sql); err == nil {
+		if _, err := a.Pool.Exec(a.Ctx(), sql); err == nil {
 			t.Errorf("%s harus ditolak", sql)
 		}
 	}

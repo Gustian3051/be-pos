@@ -441,6 +441,30 @@ Status: DONE
 
 Hasil: [audit-kompetitif.md](audit-kompetitif.md). Pembacaan kode dan pencarian web, tanpa perubahan kode.
 
+### Fondasi banyak toko (proyek 1 dari 4) — 30 November 2026
+
+Rancangan: [spec](superpowers/specs/2026-11-30-multi-tenant-foundation-design.md) · [rencana](superpowers/plans/2026-11-30-multi-tenant-foundation.md).
+
+- [x] Migrasi bernomor; lingkup usaha per koneksi; RLS dan foreign key komposit
+- [x] Masuk dengan kode toko atau email; pemisahan diuji lewat API dan skema
+- [x] Perintah `business` (create, reset-owner, status), rekonsiliasi per usaha, dua usaha contoh
+- [x] Batas masuk per alamat; produksi wajib `TRUSTED_PROXIES`
+- [x] Layar: dua cara masuk, nama usaha, kode toko di pengaturan
+- [x] Uji beban 200 usaha
+- [x] Tes race, review akhir (1 temuan penting dan 2 lainnya diperbaiki)
+- [x] Cadangan dan pemulihan dicoba dengan struktur baru
+- [x] Peralihan database `pos`: database lama dihapus atas permintaan pemilik, dua toko contoh, api dibangun ulang
+
+```text
+Task ID: fondasi banyak toko, Tugas 1-8
+PR / Commit: belum di-commit
+Test command: go test ./...; npm run check; npm run test:e2e; cmd/loadtest -others 200
+Expected result: lulus; pencarian p95 < 300 ms; checkout 30 baris p95 < 1 s
+Actual result: lulus (18 paket Go termasuk -race, 136 tes unit, 32 tes E2E); pencarian p95 45 ms; checkout p95 166 ms; 0 selisih pada 201 usaha
+Known limitation: satu cabang per usaha; belum ada dashboard superadmin; angka beban dari satu mesin pengembangan
+Status: DONE
+```
+
 ## Definition of Done (per task)
 
 - [ ] Acceptance criteria and linked BR/FR satisfied; relevant docs/OpenAPI updated.

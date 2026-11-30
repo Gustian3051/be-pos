@@ -15,7 +15,7 @@ type JSON = testkit.JSON
 
 func record(t *testing.T, a *testkit.App, session string, actor uuid.UUID, direction string, amount int64) {
 	t.Helper()
-	err := pgx.BeginFunc(t.Context(), a.Pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(a.Ctx(), a.Pool, func(tx pgx.Tx) error {
 		return cashier.Record(t.Context(), tx, cashier.Movement{SessionID: uuid.MustParse(session), SourceID: uuid.New(),
 			ActorID: actor, Direction: direction, SourceType: "SALE_PAYMENT", Amount: moneyOf(amount)})
 	})
@@ -91,14 +91,14 @@ func TestCloseComputesExpectedAndVariance(t *testing.T) {
 	if again := kasir.CloseShift(session, "406000", "x"); again.Status != 409 || again.Str("error", "code") != "SHIFT_CLOSED" {
 		t.Fatalf("tutup kedua: %d %s", again.Status, again.Body)
 	}
-	err := pgx.BeginFunc(t.Context(), a.Pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(a.Ctx(), a.Pool, func(tx pgx.Tx) error {
 		_, err := cashier.LockOpenSession(t.Context(), tx, uuid.MustParse(session), kasir.UserID)
 		return err
 	})
 	if err == nil {
 		t.Fatal("shift tertutup masih bisa dikunci")
 	}
-	if _, err := a.Pool.Exec(t.Context(), `UPDATE cash_movements SET amount_rp=1`); err == nil {
+	if _, err := a.Pool.Exec(a.Ctx(), `UPDATE cash_movements SET amount_rp=1`); err == nil {
 		t.Fatal("cash movement bisa diubah")
 	}
 }

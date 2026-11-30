@@ -31,6 +31,16 @@ func databaseURL(t testing.TB, name string) string {
 // NewDB membuat database berisi skema, dihapus setelah tes selesai.
 func NewDB(t testing.TB) *pgxpool.Pool {
 	t.Helper()
+	pool := NewEmptyDB(t)
+	if err := db.Migrate(context.Background(), pool, migrations.Files); err != nil {
+		t.Fatal(err)
+	}
+	return pool
+}
+
+// NewEmptyDB membuat database kosong, dihapus setelah tes selesai.
+func NewEmptyDB(t testing.TB) *pgxpool.Pool {
+	t.Helper()
 	ctx := context.Background()
 	name := fmt.Sprintf("pos_test_%x", uuid.New())
 	admin, err := pgx.Connect(ctx, databaseURL(t, ""))
@@ -54,9 +64,6 @@ func NewDB(t testing.TB) *pgxpool.Pool {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if err := db.Migrate(ctx, pool, migrations.SQL); err != nil {
-		t.Fatal(err)
-	}
 	return pool
 }
 

@@ -34,7 +34,19 @@ type Actor struct {
 	DisplayName string
 	Permissions map[string]bool
 	Timezone    string
+	Business    BusinessInfo
+	Outlet      OutletInfo
 	csrf        string
+}
+
+type BusinessInfo struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type OutletInfo struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 func (a Actor) Has(permission string) bool { return a.Permissions[permission] }
@@ -86,22 +98,25 @@ func originAllowed(r *http.Request, appOrigin string) bool {
 	return err == nil && u.Host == r.Host
 }
 
+// loadActor berjalan dalam scope usaha pemilik sesi (ctx).
 func loadActor(ctx context.Context, q db.Querier, token string, now time.Time, idle time.Duration) (Actor, error) {
 	var a Actor
 	var lastSeen time.Time
 	var permissions []string
 	err := q.QueryRow(ctx, `
-		SELECT s.id, s.last_seen_at, u.id, u.username, u.display_name,
-		       (SELECT timezone FROM store_settings WHERE id = 1),
+		SELECT s.id, s.last_seen_at, u.id, u.username, u.display_name, o.timezone, b.code, b.name, o.id, o.name,
 		       ARRAY(SELECT DISTINCT p.code FROM user_roles ur
 		             JOIN role_permissions rp ON rp.role_id = ur.role_id
 		             JOIN permissions p ON p.id = rp.permission_id
 		             WHERE ur.user_id = u.id)
 		FROM auth_sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND u.is_active
+		JOIN businesses b ON b.id = u.business_id
+		JOIN outlets o ON o.id = app_outlet_id()
+		WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND u.is_active AND b.status = 'ACTIVE'
 		  AND s.expires_at > $2 AND s.last_seen_at > $3`,
 		tokenHash(token), now, now.Add(-idle)).
-		Scan(&a.SessionID, &lastSeen, &a.UserID, &a.Username, &a.DisplayName, &a.Timezone, &permissions)
+		Scan(&a.SessionID, &lastSeen, &a.UserID, &a.Username, &a.DisplayName, &a.Timezone,
+			&a.Business.Code, &a.Business.Name, &a.Outlet.ID, &a.Outlet.Name, &permissions)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Actor{}, errUnauthenticated
 	}
@@ -122,7 +137,19 @@ func loadActor(ctx context.Context, q db.Querier, token string, now time.Time, i
 	return a, nil
 }
 
-// Authenticate memeriksa sesi, serta CSRF untuk method yang mengubah data.
+// sessionScope mencari usaha pemilik token. Satu-satunya pembacaan sesi sebelum
+// scope diketahui; selebihnya tunduk pada Row Level Security.
+func sessionScope(ctx context.Context, q db.Querier, token string) (db.Scope, error) {
+	var s db.Scope
+	err := q.QueryRow(ctx, `SELECT business_id, outlet_id FROM auth_lookup_session($1)`, tokenHash(token)).Scan(&s.Business, &s.Outlet)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s, errUnauthenticated
+	}
+	return s, err
+}
+
+// Authenticate memeriksa sesi, serta CSRF untuk method yang mengubah data, lalu
+// melekatkan scope usaha pada context request.
 func Authenticate(d httpx.Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, err := c.Cookie(cookieName)
@@ -130,6 +157,12 @@ func Authenticate(d httpx.Deps) gin.HandlerFunc {
 			httpx.Fail(c, errUnauthenticated)
 			return
 		}
+		scope, err := sessionScope(c.Request.Context(), d.Pool, token)
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		c.Request = c.Request.WithContext(db.WithScope(c.Request.Context(), scope))
 		actor, err := loadActor(c.Request.Context(), d.Pool, token, d.Clock.Now(), d.Cfg.SessionIdleTTL)
 		if err != nil {
 			httpx.Fail(c, err)

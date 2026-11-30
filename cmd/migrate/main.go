@@ -1,4 +1,4 @@
-// Command migrate menerapkan migrations/main.sql.
+// Command migrate menerapkan migrasi yang belum diterapkan.
 package main
 
 import (
@@ -23,7 +23,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer pool.Close()
-	if err := db.Migrate(ctx, pool, migrations.SQL); err != nil {
+	if err := db.Migrate(ctx, pool, migrations.Files); err != nil {
 		log.Fatal(err)
 	}
 	log.Print("skema mutakhir")

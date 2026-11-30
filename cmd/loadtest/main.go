@@ -1,6 +1,7 @@
 // Command loadtest mengukur target PRD pada database BUANGAN: p95 pencarian
 // < 300 ms pada 10.000 SKU dan p95 checkout 30 baris < 1 detik dengan 5 kasir.
 // Nama database wajib berakhiran _load agar data sungguhan tidak tersentuh.
+// Satu usaha besar diukur, dikelilingi banyak usaha kecil pada tabel yang sama.
 package main
 
 import (
@@ -26,11 +27,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/pos/backend/internal/auth"
-	"github.com/pos/backend/internal/cashier"
-	"github.com/pos/backend/internal/inventory"
+	"github.com/pos/backend/internal/operator"
 	"github.com/pos/backend/internal/platform/db"
-	"github.com/pos/backend/internal/purchasing"
-	"github.com/pos/backend/internal/sales"
 	"github.com/pos/backend/migrations"
 )
 
@@ -39,6 +37,7 @@ const (
 	hotItems   = 200 // produk laris yang diperebutkan antarkasir
 	lines      = 30
 	scarceQty  = 10
+	smallSKUs  = 50
 	maxRetries = 20
 )
 
@@ -49,13 +48,14 @@ func main() {
 	cashiers := flag.Int("cashiers", 5, "kasir bersamaan")
 	perCashier := flag.Int("sales", 20, "penjualan per kasir")
 	searches := flag.Int("searches", 100, "pencarian per kasir")
+	others := flag.Int("others", 200, "usaha kecil lain di database yang sama")
 	flag.Parse()
-	if err := run(*dbURL, *api, *skus, *cashiers, *perCashier, *searches); err != nil {
+	if err := run(*dbURL, *api, *skus, *cashiers, *perCashier, *searches, *others); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(dbURL, api string, skus, cashiers, perCashier, searches int) error {
+func run(dbURL, api string, skus, cashiers, perCashier, searches, others int) error {
 	u, err := url.Parse(dbURL)
 	if err != nil || !strings.HasSuffix(u.Path, "_load") {
 		return errors.New("-db wajib dan nama database harus berakhiran _load")
@@ -66,23 +66,38 @@ func run(dbURL, api string, skus, cashiers, perCashier, searches int) error {
 		return err
 	}
 	defer pool.Close()
-	if err := db.Migrate(ctx, pool, migrations.SQL); err != nil {
+	if err := db.Migrate(ctx, pool, migrations.Files); err != nil {
 		return err
 	}
 	started := time.Now()
-	scarce, err := seed(ctx, pool, skus, cashiers)
+	var existing int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM businesses`).Scan(&existing); err != nil {
+		return err
+	}
+	if existing > 0 {
+		return errors.New("database sudah berisi usaha; buat database _load yang baru")
+	}
+	measured, scarce, err := newBusiness(ctx, pool, 0, skus, cashiers)
 	if err != nil {
 		return fmt.Errorf("seed: %w", err)
 	}
-	log.Printf("seed %d SKU dan %d kasir: %s", skus, cashiers, time.Since(started).Round(time.Millisecond))
+	for i := range others {
+		if _, _, err := newBusiness(ctx, pool, i+1, smallSKUs, 1); err != nil {
+			return fmt.Errorf("seed usaha %d: %w", i+1, err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `ANALYZE`); err != nil {
+		return err
+	}
+	log.Printf("seed %d SKU, %d kasir dan %d usaha lain: %s", skus, cashiers, others, time.Since(started).Round(time.Millisecond))
 
 	clients := make([]*client, cashiers)
 	for i := range clients {
-		if clients[i], err = login(api, fmt.Sprintf("kasir%d", i+1), pool, ctx, i); err != nil {
+		if clients[i], err = login(api, measured, fmt.Sprintf("kasir%d", i+1), pool, i); err != nil {
 			return err
 		}
 	}
-	units, err := unitIDs(ctx, pool)
+	units, err := unitIDs(ctx, pool, measured.Scope)
 	if err != nil {
 		return err
 	}
@@ -137,32 +152,51 @@ func run(dbURL, api string, skus, cashiers, perCashier, searches int) error {
 	log.Printf("konflik versi diulang: %d, kegagalan: %d", conflicts.Load(), failures.Load())
 	log.Printf("stok terbatas %d, terjual %d", scarceQty, scarceSold.Load())
 
-	mismatches, err := inventory.Reconcile(ctx, pool, slices.Concat(purchasing.Checks, cashier.Checks, sales.Checks)...)
+	results, err := operator.Reconcile(ctx, pool)
 	if err != nil {
 		return err
 	}
-	log.Printf("rekonsiliasi: %d selisih", len(mismatches))
-	if failures.Load() > 0 || scarceSold.Load() != scarceQty || len(mismatches) > 0 {
+	mismatches := 0
+	for _, r := range results {
+		mismatches += len(r.Mismatches)
+	}
+	log.Printf("rekonsiliasi %d usaha: %d selisih", len(results), mismatches)
+	if failures.Load() > 0 || scarceSold.Load() != scarceQty || mismatches > 0 {
 		return errors.New("uji beban gagal: ada kegagalan, oversell/undersell, atau selisih")
 	}
 	return nil
 }
 
+// asBusiness menjalankan fn dengan hak role runtime pada satu usaha, sehingga
+// SQL di dalamnya tidak perlu menyebut business_id.
+func asBusiness(ctx context.Context, pool *pgxpool.Pool, scope db.Scope, fn func(context.Context, pgx.Tx) error) error {
+	scoped := db.WithScope(ctx, scope)
+	return pgx.BeginFunc(scoped, pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(scoped, `SET LOCAL ROLE pos_app`); err != nil {
+			return err
+		}
+		return fn(scoped, tx)
+	})
+}
+
+func newBusiness(ctx context.Context, pool *pgxpool.Pool, number, skus, cashiers int) (auth.CreatedBusiness, string, error) {
+	created, err := auth.CreateBusiness(ctx, pool, auth.NewBusiness{Name: fmt.Sprintf("Usaha beban %d", number),
+		Email: fmt.Sprintf("beban%d@uji.test", number), Username: "pemilik", DisplayName: "Pemilik", Password: password})
+	if err != nil {
+		return created, "", err
+	}
+	scarce, err := seed(ctx, pool, created.Scope, skus, cashiers)
+	return created, scarce, err
+}
+
 // seed mengisi data langsung lewat SQL, lengkap dengan ledger stok awalnya.
-func seed(ctx context.Context, pool *pgxpool.Pool, skus, cashiers int) (string, error) {
+func seed(ctx context.Context, pool *pgxpool.Pool, scope db.Scope, skus, cashiers int) (string, error) {
 	hash, err := auth.HashPassword(password)
 	if err != nil {
 		return "", err
 	}
 	var scarce string
-	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		var existing int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM products`).Scan(&existing); err != nil {
-			return err
-		}
-		if existing > 0 {
-			return errors.New("database sudah berisi produk; buat database _load yang baru")
-		}
+	err = asBusiness(ctx, pool, scope, func(ctx context.Context, tx pgx.Tx) error {
 		for i := range cashiers {
 			id := uuid.New()
 			if _, err := tx.Exec(ctx, `INSERT INTO users(id,username,display_name,password_hash) VALUES($1,$2,$2,$3)`,
@@ -212,20 +246,20 @@ func seed(ctx context.Context, pool *pgxpool.Pool, skus, cashiers int) (string, 
 		}
 		return tx.QueryRow(ctx, `SELECT pu.id::text FROM product_units pu JOIN products p ON p.id=pu.product_id WHERE p.sku='LOAD-'||$1::int`, skus).Scan(&scarce)
 	})
-	if err != nil {
-		return "", err
-	}
-	_, err = pool.Exec(ctx, `ANALYZE`)
 	return scarce, err
 }
 
-func unitIDs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
-	rows, err := pool.Query(ctx, `SELECT pu.id::text FROM product_units pu JOIN products p ON p.id=pu.product_id
-		JOIN inventories i ON i.product_id=p.id WHERE i.base_qty > 1000 ORDER BY p.sku`)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+func unitIDs(ctx context.Context, pool *pgxpool.Pool, scope db.Scope) (out []string, err error) {
+	err = asBusiness(ctx, pool, scope, func(ctx context.Context, tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT pu.id::text FROM product_units pu JOIN products p ON p.id=pu.product_id
+			JOIN inventories i ON i.product_id=p.id WHERE i.base_qty > 1000 ORDER BY p.sku`)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err
+	})
+	return out, err
 }
 
 // pick: 3 baris dari produk laris (menimbulkan konflik), sisanya acak.
@@ -287,9 +321,9 @@ func (c *client) do(method, path string, body any, headers ...string) (int, []by
 	return res.StatusCode, data, err
 }
 
-func login(api, username string, pool *pgxpool.Pool, ctx context.Context, index int) (*client, error) {
+func login(api string, business auth.CreatedBusiness, username string, pool *pgxpool.Pool, index int) (*client, error) {
 	c := &client{base: api, http: &http.Client{Timeout: 60 * time.Second}}
-	status, body, err := c.do("POST", "/api/v1/auth/login", map[string]string{"username": username, "password": password})
+	status, body, err := c.do("POST", "/api/v1/auth/login", map[string]string{"code": business.Code, "username": username, "password": password})
 	if err != nil || status != 200 {
 		return nil, fmt.Errorf("login %s: %d %s %v", username, status, body, err)
 	}
@@ -303,7 +337,8 @@ func login(api, username string, pool *pgxpool.Pool, ctx context.Context, index 
 	}
 	c.csrf = session.Data.CSRF
 	var register string
-	if err := pool.QueryRow(ctx, `SELECT id::text FROM registers WHERE code=$1`, fmt.Sprintf("L%d", index+1)).Scan(&register); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT id::text FROM registers WHERE business_id=$1 AND code=$2`,
+		business.Scope.Business, fmt.Sprintf("L%d", index+1)).Scan(&register); err != nil {
 		return nil, err
 	}
 	status, body, err = c.do("POST", "/api/v1/cashier/sessions",

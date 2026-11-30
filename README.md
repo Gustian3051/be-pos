@@ -1,11 +1,12 @@
 # POS Backend
 
-Backend POS untuk toko sembako (satu toko, beberapa kasir). Nama aplikasi belum diputuskan; kode memakai nama netral `pos`.
+Backend POS untuk toko sembako: banyak usaha berlangganan pada satu server, tiap usaha satu toko dengan beberapa kasir. Nama aplikasi belum diputuskan; kode memakai nama netral `pos`.
 
-Cakupan: F1 dan F2 dari [docs/PRD.md](docs/PRD.md). Retur, opname terstruktur, piutang, biaya, mode offline dan multi-toko belum ada.
+Cakupan: F1 dan F2 dari [docs/PRD.md](docs/PRD.md). Retur, opname terstruktur, piutang, biaya, mode offline, banyak cabang dalam satu usaha dan pendaftaran mandiri belum ada.
 
 ## Kemampuan
 
+- Banyak usaha pada satu database, dipisahkan Row Level Security PostgreSQL. Staf masuk dengan kode toko + username, pemilik utama juga bisa dengan email.
 - Sesi cookie + CSRF, Argon2id, role OWNER/ADMIN/CASHIER/PRICING, izin diperiksa di server.
 - Katalog: satu produk banyak satuan, konversi exact, harga per satuan dengan histori, barcode, produk terbatas.
 - Stok `POOL` (curah) dan `PACKAGED` (kemasan fisik), buka kemasan eksplisit, ledger tidak bisa diubah, HPP rata-rata tertimbang.
@@ -22,23 +23,27 @@ docker compose up -d --build --wait
 
 Compose menjalankan `postgres`, `migrate` (sekali jalan) dan `api`. Port hanya terbuka di `127.0.0.1`.
 
-Buat owner pertama (tidak ada password bawaan):
+Daftarkan usaha pertama (tidak ada password bawaan). Perintah `business` memakai role **pemilik skema** (`pos_owner`):
 
 ```bash
-docker compose exec -e BOOTSTRAP_OWNER_PASSWORD='<minimal 10 karakter>' \
-  -e DATABASE_URL='postgres://pos_app:<POS_APP_PASSWORD>@postgres:5432/pos?sslmode=disable' \
-  api /app/bootstrap-owner -username pemilik -display-name "Pemilik"
+docker compose exec -e NEW_PASSWORD='<minimal 10 karakter>' \
+  -e DATABASE_URL='postgres://pos_owner:<POS_OWNER_PASSWORD>@postgres:5432/pos?sslmode=disable' \
+  api /app/business create -name "Toko Maju" -email pemilik@contoh.id -username pemilik -display-name "Pemilik"
 ```
+
+Perintah mencetak **kode toko** (6 karakter). Berikan kode itu ke pemilik; staf memakainya untuk masuk.
 
 Di Git Bash tambahkan `MSYS_NO_PATHCONV=1` di depan perintah.
 
 API tersedia di port **8090** pada host (di dalam container tetap 8080). Cek: `curl http://127.0.0.1:8090/health/ready`.
 
-Tanpa container: `docker compose up -d --wait postgres`, `go run ./cmd/migrate` (dengan `DATABASE_URL` role `pos_owner`), lalu `go run ./cmd/api` (role `pos_app`).
+Tanpa container: `docker compose up -d --wait postgres`, `go run ./cmd/migrate` (dengan `DATABASE_URL` role `pos_owner`), lalu `go run ./cmd/api` (role `pos_app`; API menolak jalan dengan role pemilik skema).
 
 ### Skema database
 
-Seluruh skema ada di [migrations/main.sql](migrations/main.sql). Selama belum produksi, ubah file itu lalu buat ulang database: `docker compose down -v` (**menghapus seluruh data**) lalu `up` lagi. Setelah ada data sungguhan, cara ini tidak boleh dipakai; migrasi berversi harus dibuat lebih dulu.
+Skema ada di [migrations/](migrations/), satu berkas bernomor per perubahan (`NNNN_nama.sql`). Berkas yang sudah dirilis **tidak diubah**; tambahkan nomor berikutnya. `migrate` menjalankan yang belum ada, masing-masing dalam satu transaksi. Database buatan versi sebelum banyak toko tidak bisa ditingkatkan: buat database baru.
+
+Tabel baru wajib punya `business_id`, kebijakan `business_isolation` dan foreign key komposit; tes `internal/platform/db` menolak yang tidak memenuhi. Role `pos_app` disaring per usaha dan lingkupnya dipasang setiap koneksi dipinjam, jadi jangan menaruh pooler mode transaksi di antara API dan PostgreSQL.
 
 ## API
 
@@ -50,6 +55,7 @@ Hal yang perlu diketahui klien:
 - Uang, kuantitas dan versi dikirim sebagai **string**.
 - Posting pembelian, penjualan, stok dan shift wajib `Idempotency-Key`. Bila hasil tidak diketahui, ulangi dengan **key dan body yang sama**.
 - Ubah data master wajib `If-Match: "<version>"`.
+- Login: `{code, username, password}` untuk staf atau `{email, password}` untuk pemilik utama. Data yang terlihat hanya milik usaha pada sesi itu.
 - Frontend harus satu origin dengan API (atau isi `APP_ORIGIN`).
 
 Perbedaan dari spesifikasi API: dokumentasi Swagger 2.0 (bukan OpenAPI 3.1); `packaging_edges` pada respons memakai `parent_product_unit_id`/`child_product_unit_id`; kode error tambahan `DUPLICATE_USERNAME`, `DUPLICATE_NAME`, `DUPLICATE_SYMBOL`, `DUPLICATE_CODE`, `SKU_IMMUTABLE`, `OPENING_NOT_ALLOWED`, `LAST_OWNER`, `POLICY_CHANGED`.
@@ -66,10 +72,10 @@ sh scripts/swagger.sh      # setelah mengubah anotasi atau route
 Tes membuat database sementara per kasus pada PostgreSQL asli. `go test -race` butuh CGO; di Windows jalankan di container `golang:1.26` pada jaringan `pos_default`.
 
 ```text
-cmd/            api, migrate, bootstrap-owner, reconcile, loadtest
-internal/       auth, settings, catalog, compliance, inventory, purchasing,
+cmd/            api, migrate, business, seed, reconcile, loadtest
+internal/       auth, operator, settings, catalog, compliance, inventory, purchasing,
                 cashier, payments, sales, reporting, audit, platform, testkit
-migrations/     main.sql
+migrations/     0001_init.sql, ...
 infra/db/       pembuatan role database
 scripts/        swagger, backup, restore
 docs/           perencanaan dan swagger/
@@ -92,7 +98,7 @@ Restore selalu ke database baru, jadi toko **belum** memakai data pulihan sampai
 docker compose stop api
 # setelah restore ke pos_pulih, isi di .env:  POS_DB=pos_pulih
 docker compose up -d --build --wait
-docker compose exec -e DATABASE_URL='postgres://pos_app:<sandi>@postgres:5432/pos_pulih?sslmode=disable' api /app/reconcile
+docker compose exec -e DATABASE_URL='postgres://pos_owner:<sandi_owner>@postgres:5432/pos_pulih?sslmode=disable' api /app/reconcile
 ```
 
 Bila volume database hilang total, jalankan dulu `docker compose up -d --wait postgres` (membuat ulang role), lalu restore dan alihkan seperti di atas. Database lama tidak dihapus oleh langkah ini. `scripts/backup.sh` mengikuti `POS_DB` di `.env`.
@@ -102,10 +108,10 @@ Jadwalkan backup harian dan **salin ke luar mesin**; skrip tidak melakukannya. S
 ### Pemeriksaan harian
 
 ```bash
-docker compose exec -e DATABASE_URL='postgres://pos_app:<sandi>@postgres:5432/pos?sslmode=disable' api /app/reconcile
+docker compose exec -e DATABASE_URL='postgres://pos_owner:<sandi_owner>@postgres:5432/pos?sslmode=disable' api /app/reconcile
 ```
 
-Kode keluar 0 bersih, 1 ada selisih, 2 gagal memeriksa. Rekonsiliasi tidak mengubah data. Jadwalkan dan beri peringatan bila kode bukan 0.
+Semua usaha diperiksa satu per satu dan selisih disebut bersama kode tokonya. Kode keluar 0 bersih, 1 ada selisih, 2 gagal memeriksa. Rekonsiliasi tidak mengubah data. Jadwalkan dan beri peringatan bila kode bukan 0.
 
 Log berupa JSON per request (`request_id`, `actor_id`, `route`, `status`, `latency_ms`) tanpa body atau header.
 
@@ -118,6 +124,18 @@ Log berupa JSON per request (`request_id`, `actor_id`, `route`, `status`, `laten
 | Rekonsiliasi menemukan selisih | Jangan edit baris posted. Catat `request_id`/entitas, hentikan transaksi pada produk itu, pulihkan atau koreksi lewat penyesuaian berotorisasi setelah penyebabnya jelas. |
 | Perangkat kasir hilang | Nonaktifkan atau reset password penggunanya (semua sesi dicabut). |
 | Password diketahui orang lain | Pemiliknya memakai tombol **Ganti password** (sesi lain dicabut). Bila tidak bisa masuk, pemegang `users.write` me-reset. |
+
+### Tindakan operator atas usaha
+
+Pakai `DATABASE_URL` role `pos_owner` seperti pada pendaftaran usaha.
+
+| Kebutuhan | Perintah |
+|---|---|
+| Pemilik utama terkunci | `NEW_PASSWORD=... /app/business reset-owner -code ABC234` (akun diaktifkan, role OWNER dikembalikan, semua sesinya dicabut) |
+| Menangguhkan usaha | `/app/business status -code ABC234 -set SUSPENDED` (semua sesinya langsung ditolak) |
+| Mengaktifkan lagi | `/app/business status -code ABC234 -set ACTIVE` |
+
+Pastikan dulu peminta memang pemilik usaha sebelum mereset.
 
 ### SOP pembayaran non-tunai
 
@@ -134,10 +152,10 @@ Di layar: Produk → **Impor dari Excel** → unduh template → isi → **Perik
 ### Data contoh (hanya untuk mencoba)
 
 ```bash
-SEED_PASSWORD='<minimal 10 karakter>' DATABASE_URL='postgres://pos_app:<sandi>@127.0.0.1:5434/pos?sslmode=disable' go run ./cmd/seed
+SEED_PASSWORD='<minimal 10 karakter>' DATABASE_URL='postgres://pos_owner:<sandi_owner>@127.0.0.1:5434/pos?sslmode=disable' go run ./cmd/seed
 ```
 
-Menambah akun untuk tiap role (`pemilik`, `admin`, `kasir`, `harga`, `retur`, `kas`, `koreksi`), satu terminal, satu supplier dan 37 barang rekaan berikut stok awalnya. Aman dijalankan ulang: yang sudah ada tidak diubah, termasuk password. Menolak database yang sudah berisi penjualan. **Jangan dipakai untuk toko sungguhan**: semua akun berpassword sama, dan harga serta modalnya karangan.
+Membuat dua usaha contoh (agar pemisahan data terlihat; kode toko dan email pemilik dicetak). Masing-masing mendapat akun untuk tiap role (`pemilik`, `admin`, `kasir`, `harga`, `retur`, `kas`, `koreksi`), satu terminal, satu supplier dan 37 barang rekaan berikut stok awalnya. Aman dijalankan ulang: yang sudah ada tidak diubah, termasuk password. Menolak database yang sudah berisi penjualan. **Jangan dipakai untuk toko sungguhan**: semua akun berpassword sama, dan harga serta modalnya karangan.
 
 ### SOP kasir
 
@@ -163,13 +181,14 @@ Hanya pada database buangan berakhiran `_load`:
 ```bash
 docker compose exec -T postgres psql -U postgres -d postgres -c "CREATE DATABASE pos_load OWNER pos_owner"
 # jalankan API terpisah yang menunjuk ke pos_load (role pos_app) di 127.0.0.1:8091
-go run ./cmd/loadtest -db 'postgres://pos_owner:<sandi>@127.0.0.1:5434/pos_load?sslmode=disable' -api http://127.0.0.1:8091
+go run ./cmd/loadtest -others 200 -db 'postgres://pos_owner:<sandi>@127.0.0.1:5434/pos_load?sslmode=disable' -api http://127.0.0.1:8091
 ```
 
-Hasil 29 November 2026 (Windows 11, PostgreSQL di Docker Desktop, 10.000 SKU, 5 kasir): pencarian p95 39 ms (target < 300 ms), checkout 30 baris p95 86 ms (target < 1 s), tanpa oversell dan tanpa selisih. Angka ini dari satu mesin pengembangan, bukan perangkat produksi; checkout dihitung hanya request posting (quote p95 24 ms terpisah).
+Hasil 30 November 2026 (Windows 11, PostgreSQL di Docker Desktop, satu usaha 10.000 SKU dan 5 kasir di antara 200 usaha lain): pencarian p95 45 ms (target < 300 ms), checkout 30 baris p95 166 ms (target < 1 s), tanpa oversell dan tanpa selisih. Angka ini dari satu mesin pengembangan, bukan perangkat produksi; checkout dihitung hanya request posting (quote p95 45 ms terpisah).
 
 ## Sebelum dipakai di toko
 
 - Daftar kode kemasan produk terbatas di [internal/compliance/rules.go](internal/compliance/rules.go) bukan nasihat hukum dan wajib ditinjau (PP 28/2024 dan aturan daerah). Penjualan terbatas default mati.
-- Pasang HTTPS di depan API dan isi `TRUSTED_PROXIES` bila memakai reverse proxy.
+- Pasang HTTPS di depan API. `TRUSTED_PROXIES` wajib diisi bila `APP_ENV=production`: alamat server web atau reverse proxy, sesempit mungkin.
+- Percobaan masuk dibatasi 10 per menit per alamat dan akun, ditambah 300 per menit per alamat (`LOGIN_RATE_LIMIT`, `LOGIN_ADDRESS_LIMIT`).
 - Pembatasan percobaan login disimpan di memori satu instance.

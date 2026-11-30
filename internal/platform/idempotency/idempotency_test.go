@@ -1,7 +1,6 @@
 package idempotency_test
 
 import (
-	"context"
 	"errors"
 	"sync"
 	"sync/atomic"
@@ -31,7 +30,7 @@ func ok(calls *atomic.Int32) func(pgx.Tx) (idempotency.Result, error) {
 
 func TestReplayReturnsStoredResponse(t *testing.T) {
 	a, req := setup(t)
-	ctx := context.Background()
+	ctx := a.Ctx()
 	var calls atomic.Int32
 	s1, b1, err1 := idempotency.Run(ctx, a.Pool, req, ok(&calls))
 	s2, b2, err2 := idempotency.Run(ctx, a.Pool, req, ok(&calls))
@@ -51,7 +50,7 @@ func TestReplayReturnsStoredResponse(t *testing.T) {
 
 func TestConcurrentSameKeyWaitsForFirst(t *testing.T) {
 	a, req := setup(t)
-	ctx := context.Background()
+	ctx := a.Ctx()
 	var calls atomic.Int32
 	started, release := make(chan struct{}), make(chan struct{})
 	var wg sync.WaitGroup
@@ -83,7 +82,7 @@ func TestConcurrentSameKeyWaitsForFirst(t *testing.T) {
 
 func TestFailureLeavesNoClaim(t *testing.T) {
 	a, req := setup(t)
-	ctx := context.Background()
+	ctx := a.Ctx()
 	boom := errors.New("gagal")
 	if _, _, err := idempotency.Run(ctx, a.Pool, req, func(tx pgx.Tx) (idempotency.Result, error) {
 		_, _ = tx.Exec(ctx, `INSERT INTO registers(id,code,name) VALUES($1,'X','X')`, uuid.New())

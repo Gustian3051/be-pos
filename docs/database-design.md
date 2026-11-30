@@ -9,7 +9,8 @@ Lihat [PRD](PRD.md), [Architecture](architecture.md), [Business Rules](business-
 - PK UUID, generated server; FK RESTRICT untuk histori (tidak cascade delete transaksi). `timestamptz` UTC. `created_at` default now; `updated_at` dikelola saat update.
 - Uang total/price/nilai persediaan: `bigint` IDR nonnegatif, tanpa float; delta uang signed. Kuantitas dan faktor: `numeric(20,6)`; operasi eksak, reject overflow/precision berlebih, faktor positif. Intermediate arithmetic NUMERIC/decimal exact. API decimal dan money sebagai string.
 - Kolom NOT NULL kecuali `?`; PK/FK dan unique constraints eksplisit; status enum via CHECK atau lookup, bukan string bebas. Gunakan `version bigint` mulai 1 untuk mutable aggregates dan optimistic concurrency.
-- Satu store; `store_settings` singleton. Tidak ada `tenant_id` semu. `products` adalah SKU barang yang fungible; per unit bukan SKU produk baru.
+- Banyak usaha pada satu database (lihat "Pemisahan antar usaha"). `products` adalah SKU barang yang fungible; per unit bukan SKU produk baru.
+- Struktur sebenarnya ada di `migrations/` (berkas bernomor, tidak diubah setelah dirilis). Tabel di bawah menjelaskan kolom inti dan tidak mengulang `business_id` serta `outlet_id`.
 
 ## 2. ERD inti
 
@@ -46,7 +47,8 @@ Notasi: PK, FK, UQ; `?` nullable. Common timestamps/versions ditambahkan ke muta
 
 | Tabel | Kolom inti dan constraint |
 |---|---|
-| store_settings | id smallint PK CHECK id=1; name text; timezone text; address text; restricted_sales_eligible bool default false; policy_version bigint; policy_reviewed_at timestamptz?; version |
+| businesses | id PK; code text UQ (6 karakter tanpa yang mirip); name; status CHECK ACTIVE/SUSPENDED |
+| outlets | id PK; business_id FK; name; timezone; address; restricted_sales_eligible bool default false; policy_version; policy_reviewed_at?; version. Menggantikan `store_settings`. |
 | categories | id PK; name text UQ; regulatory_class text CHECK GENERAL/TOBACCO/CIGAR/E_CIGARETTE; is_active bool; version |
 | brands | id PK; name text UQ; is_active bool; version |
 | units | id PK; name text; symbol text UQ; dimension text CHECK COUNT/MASS/VOLUME; is_active bool; version |
@@ -61,11 +63,20 @@ Base product_unit ditemukan lewat `product_units.unit_id = products.base_unit_id
 
 Master yang pernah dipakai tidak dihapus. Base unit/mode/factor/step/edge tidak diubah setelah stock movement atau transaksi posted pertama; koreksi dengan SKU baru dan transfer/koreksi terotorisasi, bukan edit histori. Category/classification edit harus mengunci produk terkait dan menonaktifkan unit terlarang secara atomik. Inaktivasi unit dengan bucket positif ditolak hingga saldo dipindah melalui jalur yang sah.
 
+## Pemisahan antar usaha
+
+- Setiap tabel milik usaha punya `business_id` (default `app_business_id()`), `UNIQUE (business_id, id)` dan kebijakan RLS `business_isolation`. `businesses` punya kebijakan sendiri.
+- Data milik cabang juga punya `outlet_id` (default `app_outlet_id()`).
+- Foreign key antar tabel usaha menyertakan `business_id`; keunikan teks (SKU, username, barcode, nomor dokumen) berlaku per usaha.
+- Saldo: `inventories` PK (product_id, outlet_id), `inventory_buckets` PK (product_unit_id, outlet_id). Barang harus di depan; urutan sebaliknya membuat pencarian membaca seluruh stok.
+- Nomor dokumen dari `number_counters` per usaha lewat `next_number(kind)`; barisnya terkunci sampai commit, jadi diambil sesudah pekerjaan berat.
+- Penjaga: tes `internal/platform/db` menolak tabel baru yang tidak mengikuti aturan ini.
+
 ## 4. Auth, terminal dan audit (F1/F2)
 
 | Tabel | Kolom inti |
 |---|---|
-| users | id PK; username text UQ (normalized); display_name; password_hash; is_active; version |
+| users | id PK; username text UQ per usaha (normalized); email? UQ seluruh server (hanya pemilik utama, ditulis operator); display_name; password_hash; is_active; version |
 | roles | id PK; code text UQ; name |
 | permissions | id PK; code text UQ |
 | user_roles | user_id FK; role_id FK; PK(user_id,role_id) |

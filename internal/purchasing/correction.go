@@ -229,7 +229,7 @@ func (h *handler) applyCorrection(ctx context.Context, tx pgx.Tx, actor auth.Act
 		}
 	}
 	var sequence int64
-	if err := tx.QueryRow(ctx, `SELECT nextval('purchase_correction_number_seq')`).Scan(&sequence); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT next_number('purchase_correction')`).Scan(&sequence); err != nil {
 		return none, err
 	}
 	id, number, now := uuid.New(), fmt.Sprintf("PC-%06d", sequence), h.d.Clock.Now()

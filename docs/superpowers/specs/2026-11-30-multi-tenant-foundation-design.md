@@ -48,7 +48,7 @@ Go, PostgreSQL 17, Next.js seperti sekarang. Tanpa commit kecuali diminta. Role 
 - Setiap tabel bertanda usaha memakai Row Level Security dengan syarat usaha pada transaksi berjalan. Tanpa usaha yang ditetapkan, hasilnya kosong dan penulisan ditolak, **juga pada koneksi pool yang baru saja dipakai usaha lain** (nilai kosong diperlakukan sama dengan belum ditetapkan).
 - RLS **tidak** dipaksakan atas pemilik tabel. Aplikasi memakai role runtime yang bukan pemilik, jadi selalu tersaring. Pemilik skema dipakai hanya oleh migrasi, perintah operator, pemeriksaan, tes dan cadangan, yang memang harus melihat semua usaha; tidak perlu role `BYPASSRLS`, sehingga berjalan di PostgreSQL terkelola mana pun. Dengan `FORCE`, migrasi data akan mengubah nol baris dan tampak berhasil.
 - Server **menolak start** bila tersambung sebagai pemilik tabel, superuser, atau role yang melewati RLS.
-- Usaha ditetapkan per transaksi dari sesi di server, tidak pernah dari kiriman klien. Tidak boleh ada akses data di luar transaksi yang sudah menetapkan usaha; sebuah tes menjaganya.
+- Usaha ditetapkan dari sesi di server, tidak pernah dari kiriman klien, pada **setiap koneksi yang dipinjam** dari pool (diubah saat menyusun rencana; semula per transaksi). Koneksi tanpa usaha selalu disetel kosong, sehingga tidak ada jalur akses yang bisa lupa menetapkannya. Konsekuensinya: tidak boleh memakai pooler eksternal bermode transaksi (misalnya PgBouncer transaction mode) di depan database.
 - **RLS tidak berlaku pada pemeriksaan foreign key**, jadi setiap rujukan antar tabel menyertakan penanda usaha (kunci gabungan), sehingga sebuah baris tidak mungkin merujuk baris usaha lain.
 - Sebelum usaha diketahui (masuk, membaca sesi, dan mencabut sesi lama di perangkat yang sama, termasuk milik usaha lain), akses hanya lewat fungsi database yang sempit dan teruji, yang mengembalikan seperlunya.
 - Rujukan yang tidak bisa memakai foreign key (sumber mutasi stok dan kas, objek audit dan idempotensi) dilindungi RLS saja; ID selalu dibuat server, tidak pernah diterima dari klien sebagai ID baru.
@@ -92,7 +92,7 @@ Halaman masuk mendapat dua cara (karyawan dan pemilik). Nama usaha tampil di apl
 
 ## Perkiraan
 
-Pekerjaan besar: seluruh skema ditulis ulang dan sekitar 120 titik akses data disentuh. Dikerjakan bertahap dengan tes yang ada sebagai jaring.
+Pekerjaan besar: seluruh skema ditulis ulang. Penanda usaha diisi dan disaring oleh database, sehingga sebagian besar query tidak berubah (perkiraan awal 120 titik akses terlalu tinggi). Dikerjakan bertahap dengan tes yang ada sebagai jaring.
 
 ## Diserahkan ke pelaksana
 

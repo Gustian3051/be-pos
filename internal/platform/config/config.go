@@ -20,7 +20,8 @@ type Config struct {
 	MaxBodyBytes       int64
 	SessionIdleTTL     time.Duration
 	SessionAbsoluteTTL time.Duration
-	LoginRateLimit     int
+	LoginRateLimit     int // per alamat dan identitas
+	LoginAddressLimit  int // per alamat, lintas identitas
 	LoginRateWindow    time.Duration
 }
 
@@ -66,6 +67,7 @@ func Load() (Config, error) {
 		SessionIdleTTL:     duration("SESSION_IDLE_TTL", 30*time.Minute),
 		SessionAbsoluteTTL: duration("SESSION_ABSOLUTE_TTL", 12*time.Hour),
 		LoginRateLimit:     int(positive("LOGIN_RATE_LIMIT", 10)),
+		LoginAddressLimit:  int(positive("LOGIN_ADDRESS_LIMIT", 300)),
 		LoginRateWindow:    duration("LOGIN_RATE_WINDOW", time.Minute),
 	}
 	if cfg.DatabaseURL == "" {
@@ -80,6 +82,10 @@ func Load() (Config, error) {
 			errs = append(errs, fmt.Errorf("TRUSTED_PROXIES tidak valid: %s", p))
 		}
 		cfg.TrustedProxies = append(cfg.TrustedProxies, p)
+	}
+	// Tanpa ini semua pengguna terlihat dari alamat proxy dan berbagi batas masuk.
+	if cfg.Production() && len(cfg.TrustedProxies) == 0 {
+		errs = append(errs, errors.New("TRUSTED_PROXIES wajib diisi di produksi"))
 	}
 	return cfg, errors.Join(errs...)
 }

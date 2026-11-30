@@ -75,7 +75,7 @@ func (s returnShop) count(table string) (n int) {
 
 func (s returnShop) reconciled() {
 	s.t.Helper()
-	got, err := inventory.Reconcile(s.t.Context(), s.App.Pool, sales.Checks...)
+	got, err := inventory.Reconcile(s.App.Ctx(), s.App.Pool, sales.Checks...)
 	if err != nil || len(got) != 0 {
 		s.t.Fatalf("rekonsiliasi: %v %v", got, err)
 	}

@@ -13,10 +13,11 @@ Dokumen pendamping: [PRD](PRD.md) · [Database](database-design.md) · [Rules](b
 | ADR-03 | Unit dasar per produk, konversi absolut, dua mode stok | POOL sederhana, PACKAGED menjamin ketersediaan kemasan fisik. |
 | ADR-04 | Harga unit independen, snapshot transaksi | Mendukung eceran/grosir tanpa menulis ulang histori. |
 | ADR-05 | Moving weighted average berbasis nilai persediaan | HPP konsisten, tidak perlu lot costing MVP; nilai integer IDR dengan rounding eksplisit. |
-| ADR-06 | Online-first, satu toko, multi-kasir | Tidak ada conflict resolution offline di MVP. LAN deployment dapat mengurangi ketergantungan internet. |
+| ADR-06 | Online-first, multi-kasir | Tidak ada conflict resolution offline di MVP. LAN deployment dapat mengurangi ketergantungan internet. |
 | ADR-07 | Session opaque, cookie same-origin | Revokasi mudah, token tidak tersimpan pada localStorage. |
 | ADR-08 | Docker Compose + reverse proxy | Reproducible deployment; backup dan secrets terpisah. |
 | ADR-09 | Pembayaran non-tunai manual | Tidak mengklaim verifikasi bank; gateway membutuhkan state machine terpisah. |
+| ADR-10 | Banyak usaha pada satu database, dipisahkan Row Level Security | Satu kali migrasi dan cadangan; query yang lupa menyaring tetap tidak bocor. Lingkup dipasang setiap koneksi dipinjam, sehingga tidak boleh ada pooler mode transaksi di depan PostgreSQL. |
 
 ## 2. Context dan deployment
 
@@ -145,6 +146,8 @@ Quote read-only, tidak memesan stok. Checkout body membawa expected price/versio
 
 - Password Argon2id dengan salt unik, parameter ditentukan benchmark. Session token random ≥ 256 bit; simpan hash token, cookie `HttpOnly`, `Secure` produksi, `SameSite=Lax`, Path `/`. Rotation saat login, revoke logout/password change/user disabled; idle/absolute timeout configurable (baseline 30 menit/12 jam).
 - CSRF token terikat session untuk unsafe methods, validasi Origin same-origin; login juga cek Origin dan rate limit. CORS default tidak mengizinkan origin lain. TLS, HSTS setelah HTTPS tervalidasi, CSP disesuaikan Next.js.
+- Pemisahan usaha: role runtime disaring kebijakan `business_isolation` pada semua tabel, foreign key menyertakan `business_id`, dan akses sebelum usaha diketahui (login, sesi) hanya lewat fungsi `auth_*` yang sempit. API menolak start bila tersambung sebagai pemilik skema. Perintah operator memakai pemilik skema.
+- Percobaan masuk dibatasi per alamat dan akun serta per alamat; produksi wajib mengisi proxy tepercaya.
 - RBAC server-side per endpoint dan field (harga modal/keuntungan). Permission perubahan policy dibatasi; larangan hukum tidak dapat dioverride. Tidak menyimpan data kartu, identitas pembeli pada attestation, password, session atau secret dalam log.
 - Parameterized SQL, limit body, pagination cap, validasi decimal string dan UUID; error publik tidak memuat stack trace atau SQL. Audit untuk perubahan sensitif dan financial mutation dalam transaksi yang sama. Audit akses terbatas; runtime DB role tanpa DELETE/UPDATE ledger dan audit; migration role terpisah.
 - Backup terenkripsi, akses least privilege; incident SOP untuk kehilangan perangkat, revoke session dan restore.

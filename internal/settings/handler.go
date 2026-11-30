@@ -44,14 +44,14 @@ type Compliance struct {
 
 func readStore(ctx context.Context, q db.Querier) (Store, error) {
 	var s Store
-	err := q.QueryRow(ctx, `SELECT name,address,timezone,version FROM store_settings WHERE id=1`).
+	err := q.QueryRow(ctx, `SELECT name,address,timezone,version FROM outlets WHERE id=app_outlet_id()`).
 		Scan(&s.Name, &s.Address, &s.Timezone, &s.Version)
 	return s, err
 }
 
 func readCompliance(ctx context.Context, q db.Querier) (Compliance, error) {
 	var v Compliance
-	err := q.QueryRow(ctx, `SELECT restricted_sales_eligible,policy_version,policy_reviewed_at,version FROM store_settings WHERE id=1`).
+	err := q.QueryRow(ctx, `SELECT restricted_sales_eligible,policy_version,policy_reviewed_at,version FROM outlets WHERE id=app_outlet_id()`).
 		Scan(&v.RestrictedSalesEligible, &v.PolicyVersion, &v.PolicyReviewedAt, &v.Version)
 	return v, err
 }
@@ -131,11 +131,16 @@ func (h *handler) patchStore(c *gin.Context) {
 			next.Timezone = *in.Timezone
 		}
 		moved := next.Address != before.Address
-		if _, err := tx.Exec(ctx, `UPDATE store_settings SET name=$1,address=$2,timezone=$3,version=version+1,
+		if _, err := tx.Exec(ctx, `UPDATE outlets SET name=$1,address=$2,timezone=$3,version=version+1,
 			restricted_sales_eligible = restricted_sales_eligible AND NOT $4::boolean,
 			policy_version = policy_version + CASE WHEN $4::boolean THEN 1 ELSE 0 END,
 			policy_reviewed_at = CASE WHEN $4::boolean THEN NULL ELSE policy_reviewed_at END
-			WHERE id=1`, next.Name, next.Address, next.Timezone, moved); err != nil {
+			WHERE id=app_outlet_id()`, next.Name, next.Address, next.Timezone, moved); err != nil {
+			return err
+		}
+		// Selama usaha hanya punya satu cabang, nama usaha mengikuti nama toko.
+		if _, err := tx.Exec(ctx, `UPDATE businesses SET name=$1 WHERE id=app_business_id()
+			AND (SELECT count(*) FROM outlets)=1`, next.Name); err != nil {
 			return err
 		}
 		if out, err = readStore(ctx, tx); err != nil {
@@ -215,8 +220,8 @@ func (h *handler) patchCompliance(c *gin.Context) {
 		if before.Version != version {
 			return httpx.VersionMismatch()
 		}
-		if _, err := tx.Exec(ctx, `UPDATE store_settings SET restricted_sales_eligible=$1,policy_version=policy_version+1,
-			policy_reviewed_at=$2,version=version+1 WHERE id=1`, *in.RestrictedSalesEligible, h.d.Clock.Now()); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE outlets SET restricted_sales_eligible=$1,policy_version=policy_version+1,
+			policy_reviewed_at=$2,version=version+1 WHERE id=app_outlet_id()`, *in.RestrictedSalesEligible, h.d.Clock.Now()); err != nil {
 			return err
 		}
 		if out, err = readCompliance(ctx, tx); err != nil {

@@ -3871,6 +3871,17 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "auth.BusinessInfo": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "auth.ChangePasswordRequest": {
             "type": "object",
             "properties": {
@@ -3905,10 +3916,27 @@ const docTemplate = `{
         "auth.LoginRequest": {
             "type": "object",
             "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
                 "password": {
                     "type": "string"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "auth.OutletInfo": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -3955,8 +3983,14 @@ const docTemplate = `{
         "auth.SessionResponse": {
             "type": "object",
             "properties": {
+                "business": {
+                    "$ref": "#/definitions/auth.BusinessInfo"
+                },
                 "csrf_token": {
                     "type": "string"
+                },
+                "outlet": {
+                    "$ref": "#/definitions/auth.OutletInfo"
                 },
                 "permissions": {
                     "type": "array",

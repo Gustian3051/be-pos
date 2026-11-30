@@ -110,7 +110,7 @@ Semua path berikut relatif terhadap `/api/v1`. `R` berarti read; `W` write. Perm
 
 ## 3. Auth dan master data payload
 
-Login: `POST /auth/login` body `{"username":"cashier01","password":"<password>"}` → 200 cookie + `data:{user:{id,username,display_name},permissions:[...],csrf_token}`. `GET /auth/me` format sama. User create: username, display_name, password, role_ids; patch: display_name, role_ids, is_active; reset: new_password. Jangan pernah mengembalikan password/hash. Logout revoke session dan clear cookie.
+Login: `POST /auth/login` body `{"code":"ABC234","username":"cashier01","password":"<password>"}` (karyawan; kode tidak membedakan huruf besar) atau `{"email":"...","password":"..."}` (pemilik utama) → 200 cookie + `data:{user:{id,username,display_name},permissions:[...],csrf_token,timezone,business:{code,name},outlet:{id,name}}`. Kode, username, password atau status usaha yang salah menjawab 401 yang sama. Dibatasi 10/menit per alamat+akun dan 300/menit per alamat (429). Semua endpoint lain hanya melihat data usaha pada sesi; ID milik usaha lain dijawab seperti ID yang tidak ada. `GET /auth/me` format sama. User create: username, display_name, password, role_ids; patch: display_name, role_ids, is_active; reset: new_password. Jangan pernah mengembalikan password/hash. Logout revoke session dan clear cookie.
 
 Riwayat: `GET /sales` dan `GET /purchases` menerima `search` (sebagian nomor; pembelian juga nomor faktur; maks 50, `%` dan `_` literal) serta `from`/`to` (`YYYY-MM-DD`, zona toko, inklusif, boleh salah satu).
 

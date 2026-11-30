@@ -34,7 +34,7 @@ func ReadPolicy(ctx context.Context, q db.Querier) (Policy, error) {
 	return scanPolicy(q.QueryRow(ctx, policyQuery))
 }
 
-const policyQuery = `SELECT restricted_sales_eligible,policy_version,name,address,timezone FROM store_settings WHERE id=1`
+const policyQuery = `SELECT restricted_sales_eligible,policy_version,name,address,timezone FROM outlets WHERE id=app_outlet_id()`
 
 func scanPolicy(row pgx.Row) (Policy, error) {
 	var p Policy

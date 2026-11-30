@@ -214,7 +214,7 @@ func (h *handler) post(ctx context.Context, tx pgx.Tx, actor auth.Actor, in Purc
 
 	purchaseID, now := uuid.New(), h.d.Clock.Now()
 	var sequence int64
-	if err := tx.QueryRow(ctx, `SELECT nextval('purchase_number_seq')`).Scan(&sequence); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT next_number('purchase')`).Scan(&sequence); err != nil {
 		return out, err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO purchases(id,number,supplier_id,supplier_name_snapshot,actor_id,cashier_session_id,

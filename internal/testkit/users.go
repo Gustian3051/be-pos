@@ -1,7 +1,6 @@
 package testkit
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"sync/atomic"
@@ -18,7 +17,7 @@ var userSeq atomic.Int64
 // CreateUser menyisipkan pengguna aktif dengan role tertentu.
 func (a *App) CreateUser(roles ...string) (id uuid.UUID, username string) {
 	a.T.Helper()
-	ctx := context.Background()
+	ctx := a.Ctx()
 	username = fmt.Sprintf("%s%d", strings.ToLower(strings.Join(roles, ".")), userSeq.Add(1))
 	hash, err := auth.HashPassword(Password)
 	if err != nil {
@@ -38,7 +37,7 @@ func (a *App) CreateUser(roles ...string) (id uuid.UUID, username string) {
 // Login mengembalikan klien dengan cookie dan CSRF dari respons login.
 func (a *App) Login(username, password string) (*Client, Response) {
 	c := a.Anonymous()
-	r := c.Do("POST", "/api/v1/auth/login", map[string]string{"username": username, "password": password})
+	r := c.Do("POST", "/api/v1/auth/login", map[string]string{"code": a.Code, "username": username, "password": password})
 	if r.Status == 200 {
 		c.Cookies, c.CSRF = r.Cookies, r.Str("data", "csrf_token")
 	}

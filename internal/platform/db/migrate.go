@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -20,45 +22,130 @@ func Checksum(sql string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-var errDrift = errors.New("skema berbeda dengan migrations/main.sql; buat ulang database")
+var (
+	errPreRelease = errors.New("database berasal dari versi sebelum rilis (skema 'main'); buat database baru")
+	errChanged    = errors.New("migrasi yang sudah diterapkan berubah isinya; jangan ubah berkas yang sudah dirilis")
+	errNewer      = errors.New("database lebih baru daripada aplikasi ini")
+	errOutdated   = errors.New("database belum dimigrasi ke versi aplikasi ini")
+)
 
-// Migrate menerapkan seluruh skema satu kali. Menjalankannya lagi tanpa
-// perubahan tidak melakukan apa-apa.
-func Migrate(ctx context.Context, pool *pgxpool.Pool, sql string) error {
-	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, migrationLock); err != nil {
-			return err
+type migration struct{ version, sql, checksum string }
+
+// load membaca berkas NNNN_nama.sql, urut menurut versi.
+func load(fsys fs.FS) ([]migration, error) {
+	names, err := fs.Glob(fsys, "*.sql")
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(names)
+	out := make([]migration, 0, len(names))
+	for _, name := range names {
+		version, _, ok := strings.Cut(name, "_")
+		if !ok || len(version) != 4 || strings.Trim(version, "0123456789") != "" {
+			return nil, fmt.Errorf("nama migrasi harus NNNN_nama.sql: %s", name)
 		}
-		if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
-			version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
-			return err
+		if len(out) > 0 && out[len(out)-1].version == version {
+			return nil, fmt.Errorf("versi migrasi ganda: %s", version)
 		}
-		var applied string
-		err := tx.QueryRow(ctx, `SELECT checksum FROM schema_migrations WHERE version='main'`).Scan(&applied)
-		switch {
-		case err == nil && applied == Checksum(sql):
-			return nil
-		case err == nil:
-			return errDrift
-		case !errors.Is(err, pgx.ErrNoRows):
-			return err
+		data, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return nil, err
 		}
-		if _, err := tx.Exec(ctx, sql); err != nil {
-			return fmt.Errorf("terapkan skema: %w", err)
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO schema_migrations(version,checksum) VALUES('main',$1)`, Checksum(sql))
-		return err
-	})
+		out = append(out, migration{version, string(data), Checksum(string(data))})
+	}
+	if len(out) == 0 {
+		return nil, errors.New("tidak ada berkas migrasi")
+	}
+	return out, nil
 }
 
-// CheckSchema memastikan database cocok dengan skema binary ini.
-func CheckSchema(ctx context.Context, pool *pgxpool.Pool, sql string) error {
-	var applied string
-	if err := pool.QueryRow(ctx, `SELECT checksum FROM schema_migrations WHERE version='main'`).Scan(&applied); err != nil {
-		return fmt.Errorf("baca versi skema: %w", err)
+// pending mencocokkan catatan database dengan berkas dan mengembalikan yang
+// belum diterapkan.
+func pending(ctx context.Context, q Querier, all []migration) ([]migration, error) {
+	rows, err := q.Query(ctx, `SELECT version,checksum FROM schema_migrations`)
+	if err != nil {
+		return nil, fmt.Errorf("baca versi skema: %w", err)
 	}
-	if applied != Checksum(sql) {
-		return errDrift
+	applied := map[string]string{}
+	var version, checksum string
+	if _, err := pgx.ForEachRow(rows, []any{&version, &checksum}, func() error {
+		applied[version] = checksum
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("baca versi skema: %w", err)
 	}
-	return nil
+	if _, old := applied["main"]; old {
+		return nil, errPreRelease
+	}
+	var out []migration
+	for _, m := range all {
+		sum, done := applied[m.version]
+		switch {
+		case !done:
+			out = append(out, m)
+		case sum != m.checksum:
+			return nil, fmt.Errorf("%w (%s)", errChanged, m.version)
+		}
+		delete(applied, m.version)
+	}
+	if len(applied) > 0 {
+		return nil, errNewer
+	}
+	return out, nil
+}
+
+// Migrate menerapkan berkas yang belum diterapkan. Tiap berkas satu transaksi:
+// berhasil seluruhnya atau tidak tercatat sama sekali.
+func Migrate(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) error {
+	all, err := load(fsys)
+	if err != nil {
+		return err
+	}
+	for {
+		done := false
+		err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, migrationLock); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+				version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
+				return err
+			}
+			next, err := pending(ctx, tx, all)
+			if err != nil || len(next) == 0 {
+				done = true
+				return err
+			}
+			if _, err := tx.Exec(ctx, next[0].sql); err != nil {
+				return fmt.Errorf("migrasi %s: %w", next[0].version, err)
+			}
+			_, err = tx.Exec(ctx, `INSERT INTO schema_migrations(version,checksum) VALUES($1,$2)`, next[0].version, next[0].checksum)
+			return err
+		})
+		if err != nil || done {
+			return err
+		}
+	}
+}
+
+// CheckStartup menolak menjalankan API dengan role yang tidak disaring atau pada
+// database yang versinya lain dari yang dikenal binary ini.
+func CheckStartup(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) error {
+	if err := RequireRuntimeRole(ctx, pool); err != nil {
+		return err
+	}
+	return CheckSchema(ctx, pool, fsys)
+}
+
+// CheckSchema memastikan database tepat setara dengan migrasi binary ini.
+func CheckSchema(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) error {
+	all, err := load(fsys)
+	if err != nil {
+		return err
+	}
+	next, err := pending(ctx, pool, all)
+	if err == nil && len(next) > 0 {
+		err = errOutdated
+	}
+	return err
 }

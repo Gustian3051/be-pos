@@ -100,7 +100,7 @@ func TestCashEntries(t *testing.T) {
 		t.Fatalf("key sama untuk entri lain: %d %s", r.Status, r.Body)
 	}
 
-	if got, err := inventory.Reconcile(t.Context(), a.Pool, cashier.Checks...); err != nil || len(got) != 0 {
+	if got, err := inventory.Reconcile(a.Ctx(), a.Pool, cashier.Checks...); err != nil || len(got) != 0 {
 		t.Fatalf("rekonsiliasi: %v %v", got, err)
 	}
 

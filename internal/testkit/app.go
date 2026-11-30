@@ -17,6 +17,7 @@ import (
 
 	"github.com/pos/backend/internal/app"
 	"github.com/pos/backend/internal/platform/config"
+	"github.com/pos/backend/internal/platform/db"
 	"github.com/pos/backend/internal/platform/httpx"
 )
 
@@ -52,6 +53,9 @@ type App struct {
 	Pool   *pgxpool.Pool // hak runtime
 	Clock  *Clock
 	Router *gin.Engine
+	// Usaha tempat helper bekerja.
+	Scope db.Scope
+	Code  string
 }
 
 // Option mengubah dependensi aplikasi uji.
@@ -76,13 +80,14 @@ func NewApp(t testing.TB, options ...Option) *App {
 		Cfg: config.Config{
 			Env: "development", AppOrigin: Origin, MaxBodyBytes: 1 << 20,
 			SessionIdleTTL: 30 * time.Minute, SessionAbsoluteTTL: 12 * time.Hour,
-			LoginRateLimit: 10, LoginRateWindow: time.Minute,
+			LoginRateLimit: 10, LoginAddressLimit: 300, LoginRateWindow: time.Minute,
 		},
 	}
 	for _, option := range options {
 		option(&deps)
 	}
-	return &App{T: t, Owner: owner, Pool: deps.Pool, Clock: clk, Router: app.New(deps)}
+	base := &App{T: t, Owner: owner, Pool: deps.Pool, Clock: clk, Router: app.New(deps)}
+	return base.NewBusiness()
 }
 
 // Client menyimpan cookie sesi dan token CSRF seperti browser.

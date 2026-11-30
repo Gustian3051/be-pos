@@ -67,7 +67,7 @@ func (h *handler) writeEntry(ctx context.Context, tx pgx.Tx, actor auth.Actor, e
 		}
 	}
 	var sequence int64
-	if err := tx.QueryRow(ctx, `SELECT nextval('cash_entry_number_seq')`).Scan(&sequence); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT next_number('cash_entry')`).Scan(&sequence); err != nil {
 		return none, err
 	}
 	e.ID, e.Number = uuid.New(), fmt.Sprintf("KS-%06d", sequence)
