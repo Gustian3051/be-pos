@@ -70,6 +70,11 @@ var routePermissions = map[string][]string{
 	"GET /api/v1/reports/stock":               {"reports.stock"},
 	"GET /api/v1/reports/shifts":              {"cashier.emergency_close"},
 	"GET /api/v1/audit-logs":                  {"audit.read"},
+	"GET /api/v1/products/:id/recipe":         {"catalog.read"},
+	"PUT /api/v1/products/:id/recipe":         {"catalog.write"},
+	"GET /api/v1/production-orders":           {"production.read"},
+	"GET /api/v1/production-orders/:id":       {"production.read"},
+	"POST /api/v1/production-orders":          {"production.post"},
 }
 
 func concrete(path string) string {

@@ -19,7 +19,7 @@ type victim struct {
 	coffee                                 testkit.Product
 	brand, barcode, supplier, register     string
 	purchase, purchaseItem, sale, saleItem string
-	entry                                  string
+	entry, productionOrder                 string
 }
 
 const marker = "RAHASIAB"
@@ -51,12 +51,20 @@ func newVictim(t *testing.T, a *testkit.App) victim {
 	v.saleItem = must(owner.Do("GET", "/api/v1/sales/"+v.sale, nil)).Str("data", "items", 0, "id")
 	v.entry = must(owner.Post("/api/v1/cash-entries", J{"cashier_session_id": v.shop.Shift, "kind": "EXPENSE", "amount_rp": "7777", "note": marker})).Str("data", "id")
 	v.register = must(owner.Do("GET", "/api/v1/cashier/sessions/"+v.shop.Shift, nil)).Str("data", "register_id")
+	// POOL product met resep en productieorder voor isolatietests.
+	setup := owner.RecipeProductionSetup()
+	prod := must(owner.Post("/api/v1/production-orders", J{
+		"product_unit_id": setup.Produced.PU[0],
+		"quantity":        "1",
+		"produced_at":     "2026-01-01T00:00:00Z",
+	}))
+	v.productionOrder = prod.Str("data", "id")
 	return v
 }
 
 func (v victim) ids() []string {
 	out := []string{v.app.Scope.Business.String(), v.app.Scope.Outlet.String(), v.app.Code, v.coffee.ID, v.coffee.Category, v.brand, v.barcode,
-		v.supplier, v.register, v.purchase, v.purchaseItem, v.sale, v.saleItem, v.entry, v.shop.Shift,
+		v.supplier, v.register, v.purchase, v.purchaseItem, v.sale, v.saleItem, v.entry, v.productionOrder, v.shop.Shift,
 		v.shop.Owner.UserID.String(), v.shop.Cashier.UserID.String()}
 	return append(append(out, v.coffee.PU...), v.coffee.Units...)
 }
@@ -129,6 +137,8 @@ func TestForeignIDsInPathBehaveLikeMissing(t *testing.T) {
 		"/api/v1/sales/:id/returns":                        {"id": v.sale},
 		"/api/v1/sales/:id/returns/preview":                {"id": v.sale},
 		"/api/v1/cash-entries/:id/reverse":                 {"id": v.entry},
+		"/api/v1/products/:id/recipe":                       {"id": v.coffee.ID},
+		"/api/v1/production-orders/:id":                     {"id": v.productionOrder},
 	}
 	// Badan yang sah bentuknya, agar permintaan sampai ke pencarian data.
 	bodies := map[string]any{
@@ -154,7 +164,8 @@ func TestForeignIDsInPathBehaveLikeMissing(t *testing.T) {
 		"POST /api/v1/sales/:id/returns/preview":  J{"items": []J{{"sale_item_id": v.saleItem, "quantity": "1", "condition": "SELLABLE"}}},
 		"POST /api/v1/sales/:id/returns": J{"reason": "x", "expected_total_rp": "777100",
 			"items": []J{{"sale_item_id": v.saleItem, "quantity": "1", "condition": "SELLABLE"}}, "payments": []J{{"method": "QRIS", "amount_rp": "777100", "external_reference": "x"}}},
-		"POST /api/v1/cash-entries/:id/reverse": J{"note": "x"},
+		"POST /api/v1/cash-entries/:id/reverse":  J{"note": "x"},
+		"PUT /api/v1/products/:id/recipe":        J{"lines": []J{}},
 	}
 	before := fingerprint(t, v.app)
 	for _, route := range attacker.App.Router.Routes() {
@@ -180,8 +191,9 @@ func TestForeignIDsInPathBehaveLikeMissing(t *testing.T) {
 			return attacker.Owner.Do(route.Method, path, bodies[route.Method+" "+route.Path], "If-Match", "1", "Idempotency-Key", testkit.Key())
 		}
 		got, missing := call(fill(true)), call(fill(false))
-		// Kartu stok barang yang tidak ada memang daftar kosong, bukan 404.
-		empty := route.Path == "/api/v1/inventory/:productId/movements" && got.Status == 200 && got.Len("data") == 0 && missing.Len("data") == 0
+		// Kartu stok dan resep yang tidak ada memang daftar kosong, bukan 404.
+		empty := got.Status == 200 && got.Len("data") == 0 && missing.Len("data") == 0 &&
+			(route.Path == "/api/v1/inventory/:productId/movements" || route.Path == "/api/v1/products/:id/recipe")
 		// Kontrol: pemiliknya sendiri bisa membuka, jadi alamat dan ID kasusnya benar.
 		if route.Method == "GET" {
 			if mine := v.shop.Owner.Do("GET", fill(true), nil); mine.Status != 200 {
@@ -228,6 +240,7 @@ func TestListsAndReportsNeverShowOtherBusinesses(t *testing.T) {
 		"/api/v1/reports/shifts":           {"", "?format=csv"},
 		"/api/v1/audit-logs":               {"", "?entity_type=sale&entity_id=" + v.sale},
 		"/api/v1/products/import/template": {""},
+		"/api/v1/production-orders":        {""},
 	}
 	secrets := append(v.ids(), marker, "7770000000001", "7777", "777100")
 	for _, route := range attacker.App.Router.Routes() {
@@ -307,7 +320,8 @@ func TestForeignIDsInBodiesAreRejected(t *testing.T) {
 	}
 	covered := map[string]bool{"POST /api/v1/sales/quote": true, "POST /api/v1/sales": true}
 	for _, c := range []string{"POST /api/v1/products", "POST /api/v1/inventory/openings", "POST /api/v1/inventory/adjustments",
-		"POST /api/v1/inventory/unpacks", "POST /api/v1/purchases", "POST /api/v1/cash-entries", "POST /api/v1/cashier/sessions"} {
+		"POST /api/v1/inventory/unpacks", "POST /api/v1/purchases", "POST /api/v1/cash-entries", "POST /api/v1/cashier/sessions",
+		"POST /api/v1/production-orders"} {
 		covered[c] = true
 	}
 	for _, route := range attacker.App.Router.Routes() {

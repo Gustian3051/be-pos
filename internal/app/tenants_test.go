@@ -98,7 +98,7 @@ func TestDataMigrationTouchesEveryBusiness(t *testing.T) {
 	for _, app := range []*testkit.App{a, a.NewBusiness()} {
 		app.As("OWNER").Coffee()
 	}
-	files := fstest.MapFS{"0002_uji.sql": {Data: []byte(`UPDATE products SET name = 'dimigrasi';`)}}
+	files := fstest.MapFS{"0006_uji.sql": {Data: []byte(`UPDATE products SET name = 'dimigrasi';`)}}
 	first, err := fs.ReadFile(migrations.Files, "0001_init.sql")
 	if err != nil {
 		t.Fatal(err)

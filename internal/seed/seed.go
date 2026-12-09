@@ -59,8 +59,17 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 		if _, err := tx.Exec(ctx, `SET LOCAL ROLE pos_app`); err != nil {
 			return err
 		}
+		// Idempoten: jika 'pemilik' sudah ada, seed sudah pernah berjalan.
+		var alreadyDone bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE username='pemilik')`).Scan(&alreadyDone); err != nil {
+			return err
+		}
+		if alreadyDone {
+			return nil
+		}
+		// Tolak database usaha yang sudah berjualan (bukan database kosong).
 		var sold bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sales)`).Scan(&sold); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM sales WHERE business_id=app_business_id())`).Scan(&sold); err != nil {
 			return err
 		}
 		if sold {
@@ -121,6 +130,10 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 			out.Products, out.Warnings = len(plan.Products), plan.Warnings
 		}
 		if err := seedCafe(ctx, tx, clk, actor, pool); err != nil {
+			return err
+		}
+		// Hitung ulang setelah seedCafe menambahkan produk menu RECIPE.
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM products`).Scan(&out.Products); err != nil {
 			return err
 		}
 		return audit.Append(ctx, tx, audit.Event{ActorID: &actor.UserID, Action: "seed.run", EntityType: "store",
