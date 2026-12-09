@@ -99,11 +99,19 @@ func TestDataMigrationTouchesEveryBusiness(t *testing.T) {
 		app.As("OWNER").Coffee()
 	}
 	files := fstest.MapFS{"0006_uji.sql": {Data: []byte(`UPDATE products SET name = 'dimigrasi';`)}}
-	first, err := fs.ReadFile(migrations.Files, "0001_init.sql")
-	if err != nil {
+	if err := fs.WalkDir(migrations.Files, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(migrations.Files, path)
+		if err != nil {
+			return err
+		}
+		files[path] = &fstest.MapFile{Data: data}
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
-	files["0001_init.sql"] = &fstest.MapFile{Data: first}
 	if err := db.Migrate(t.Context(), a.Owner, files); err != nil {
 		t.Fatal(err)
 	}

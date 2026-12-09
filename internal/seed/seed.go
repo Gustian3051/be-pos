@@ -59,12 +59,12 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 		if _, err := tx.Exec(ctx, `SET LOCAL ROLE pos_app`); err != nil {
 			return err
 		}
-		// Idempoten: jika 'pemilik' sudah ada, seed sudah pernah berjalan.
-		var alreadyDone bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE username='pemilik')`).Scan(&alreadyDone); err != nil {
+		// Idempoten: cek audit log per-usaha, bukan tabel global.
+		var alreadySeeded bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM audit_logs WHERE action='seed.run' AND business_id=app_business_id())`).Scan(&alreadySeeded); err != nil {
 			return err
 		}
-		if alreadyDone {
+		if alreadySeeded {
 			return nil
 		}
 		// Tolak database usaha yang sudah berjualan (bukan database kosong).
