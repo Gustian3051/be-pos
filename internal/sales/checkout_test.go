@@ -320,6 +320,81 @@ func TestCloseVersusCheckout(t *testing.T) {
 	reconciled(t, shop.App)
 }
 
+// TestCheckoutRecipeNoRecipe: produk RECIPE tanpa resep bisa dijual (COGS=0, stok bahan tidak berubah).
+func TestCheckoutRecipeNoRecipe(t *testing.T) {
+	shop := testkit.NewShop(testkit.NewApp(t))
+	kopiSusu := shop.Owner.RecipeProduct()
+	// Tidak ada resep terdaftar; checkout harus berhasil.
+	r := shop.Sell(testkit.Line{Unit: kopiSusu.PU[0], Qty: "1"})
+	if r.Status != 201 {
+		t.Fatalf("want 201 got %d: %s", r.Status, r.Body)
+	}
+}
+
+// TestCheckoutRecipeDeductIngredients: jual RECIPE deducts ingredients dari stok.
+func TestCheckoutRecipeDeductIngredients(t *testing.T) {
+	shop := testkit.NewShop(testkit.NewApp(t))
+	owner := shop.Owner
+
+	// Buat produk POOL "susu" (base volume, harga 10000).
+	susu := owner.PoolProduct("VOLUME", "10000")
+	owner.Opening(susu.ID, susu.PU[0], "1000", "10000")
+
+	// Buat produk RECIPE "kopi susu", resep: 150 unit susu per 1 base kopi susu.
+	kopiSusu := owner.RecipeProduct()
+	owner.PutRecipe(kopiSusu.ID, susu.PU[0], "150")
+
+	// Jual 2 kopi susu.
+	r := shop.Sell(testkit.Line{Unit: kopiSusu.PU[0], Qty: "2"})
+	if r.Status != 201 {
+		t.Fatalf("checkout: %d %s", r.Status, r.Body)
+	}
+
+	// Stok susu harus berkurang 300 (2 × 150).
+	stok := owner.StockOf(susu.ID)
+	if stok != "700" {
+		t.Fatalf("want 700 got %s", stok)
+	}
+}
+
+// TestCheckoutRecipeInsufficientIngredient: checkout RECIPE ditolak bila stok bahan kurang.
+func TestCheckoutRecipeInsufficientIngredient(t *testing.T) {
+	shop := testkit.NewShop(testkit.NewApp(t))
+	owner := shop.Owner
+
+	// Stok susu hanya 100, resep butuh 150 per kopi susu.
+	susu := owner.PoolProduct("VOLUME", "10000")
+	owner.Opening(susu.ID, susu.PU[0], "100", "10000")
+
+	kopiSusu := owner.RecipeProduct()
+	owner.PutRecipe(kopiSusu.ID, susu.PU[0], "150")
+
+	r := shop.Sell(testkit.Line{Unit: kopiSusu.PU[0], Qty: "1"})
+	if r.Status != 409 || r.Str("error", "code") != "INSUFFICIENT_STOCK" {
+		t.Fatalf("want 409 INSUFFICIENT_STOCK, got %d %s", r.Status, r.Body)
+	}
+}
+
+// TestQuoteRecipeSkipsVersionCheck: checkout produk RECIPE tidak memeriksa inventory_version.
+// Versi yang salah dari quote tidak menyebabkan penolakan.
+func TestQuoteRecipeSkipsVersionCheck(t *testing.T) {
+	shop := testkit.NewShop(testkit.NewApp(t))
+	kopiSusu := shop.Owner.RecipeProduct()
+	q := shop.Quote(testkit.Line{Unit: kopiSusu.PU[0], Qty: "1"})
+	if q.Status != 200 {
+		t.Fatalf("quote: %d %s", q.Status, q.Body)
+	}
+	body := shop.CheckoutBody(q)
+	// Override inventory_version dengan nilai salah — produk RECIPE seharusnya tidak diperiksa.
+	items := body["items"].([]JSON)
+	items[0]["expected_inventory_version"] = "999"
+	body["items"] = items
+	r := shop.Cashier.Post("/api/v1/sales", body)
+	if r.Status != 201 {
+		t.Fatalf("checkout dengan versi salah harus berhasil untuk RECIPE: %d %s", r.Status, r.Body)
+	}
+}
+
 // Pembelian dan checkout dengan urutan baris terbalik tidak boleh deadlock.
 func TestPurchaseAndCheckoutDoNotDeadlock(t *testing.T) {
 	shop := testkit.NewShop(testkit.NewApp(t))

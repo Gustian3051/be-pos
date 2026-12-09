@@ -10,8 +10,11 @@ var Checks = []inventory.Check{
 		JOIN LATERAL (SELECT coalesce(sum(amount_rp),0) AS total FROM sale_payments WHERE sale_id=s.id) p ON true
 		WHERE s.total_rp <> i.total OR s.total_rp <> p.total OR s.cogs_rp <> i.cogs`},
 	{Name: "sale_stock", Query: `SELECT i.id::text, 'baris penjualan tidak cocok dengan ledger'
-		FROM sale_items i LEFT JOIN stock_movements m ON m.source_type='SALE' AND m.source_item_id=i.id
-		WHERE m.id IS NULL OR m.base_delta <> -i.base_qty OR m.value_delta_rp <> -i.cogs_rp`},
+		FROM sale_items i
+		JOIN products p ON p.id = i.product_id
+		LEFT JOIN stock_movements m ON m.source_type='SALE' AND m.source_item_id=i.id
+		WHERE p.inventory_mode <> 'RECIPE'
+		  AND (m.id IS NULL OR m.base_delta <> -i.base_qty OR m.value_delta_rp <> -i.cogs_rp)`},
 	{Name: "sale_cash", Query: `SELECT p.id::text, 'pembayaran tunai tidak cocok dengan mutasi kas'
 		FROM sale_payments p LEFT JOIN cash_movements m ON m.source_type='SALE_PAYMENT' AND m.source_id=p.id
 		WHERE (p.method='CASH' AND (m.id IS NULL OR m.amount_rp <> p.amount_rp OR m.direction <> 'IN'))

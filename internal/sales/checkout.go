@@ -1,9 +1,11 @@
 package sales
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -17,11 +19,56 @@ import (
 	"github.com/pos/backend/internal/compliance"
 	"github.com/pos/backend/internal/inventory"
 	"github.com/pos/backend/internal/payments"
+	"github.com/pos/backend/internal/platform/db"
 	"github.com/pos/backend/internal/platform/httpx"
 	"github.com/pos/backend/internal/platform/idempotency"
 	"github.com/pos/backend/internal/platform/num"
 	"github.com/pos/backend/internal/settings"
 )
+
+// expandRecipeLines loads recipes for all RECIPE products in cart and collects
+// ingredient product IDs that must be included in the inventory lock set.
+func expandRecipeLines(ctx context.Context, q db.Querier, cart []CartLine, units map[uuid.UUID]catalog.Unit) (
+	ingredientProductIDs []uuid.UUID,
+	recipes map[uuid.UUID][]catalog.RecipeLine,
+	ingredientUnits map[uuid.UUID]catalog.Unit,
+	err error,
+) {
+	recipes = map[uuid.UUID][]catalog.RecipeLine{}
+	var allIngUnitIDs []uuid.UUID
+	for _, l := range cart {
+		u := units[l.ProductUnitID]
+		if u.InventoryMode != inventory.Recipe {
+			continue
+		}
+		if _, already := recipes[u.ProductID]; already {
+			continue
+		}
+		rls, loadErr := catalog.LoadRecipe(ctx, q, u.ProductID)
+		if loadErr != nil {
+			return nil, nil, nil, loadErr
+		}
+		recipes[u.ProductID] = rls
+		for _, rl := range rls {
+			allIngUnitIDs = append(allIngUnitIDs, rl.IngredientProductUnitID)
+		}
+	}
+	if len(allIngUnitIDs) == 0 {
+		return nil, recipes, map[uuid.UUID]catalog.Unit{}, nil
+	}
+	ingredientUnits, err = catalog.UnitsByID(ctx, q, allIngUnitIDs)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, u := range ingredientUnits {
+		if !seen[u.ProductID] {
+			seen[u.ProductID] = true
+			ingredientProductIDs = append(ingredientProductIDs, u.ProductID)
+		}
+	}
+	return ingredientProductIDs, recipes, ingredientUnits, nil
+}
 
 type CheckoutItem struct {
 	ProductUnitID            uuid.UUID  `json:"product_unit_id"`
@@ -92,11 +139,29 @@ func (h *handler) checkout(ctx context.Context, tx pgx.Tx, actor auth.Actor, in 
 	if err != nil {
 		return out, err
 	}
-	products, err := productsOf(cart, units)
+	// Expand recipe lines before locking; collects ingredient product IDs.
+	ingredientProductIDs, recipes, ingredientUnits, err := expandRecipeLines(ctx, tx, cart, units)
 	if err != nil {
 		return out, err
 	}
-	states, err := inventory.Lock(ctx, tx, products)
+	// Build the lock set: non-RECIPE product IDs + all ingredient product IDs, sorted by UUID
+	// to prevent deadlocks. RECIPE products have no inventory row and are not locked.
+	lockSet := map[uuid.UUID]bool{}
+	for _, l := range cart {
+		u := units[l.ProductUnitID]
+		if u.ProductID != uuid.Nil && u.InventoryMode != inventory.Recipe {
+			lockSet[u.ProductID] = true
+		}
+	}
+	for _, id := range ingredientProductIDs {
+		lockSet[id] = true
+	}
+	lockIDs := make([]uuid.UUID, 0, len(lockSet))
+	for id := range lockSet {
+		lockIDs = append(lockIDs, id)
+	}
+	slices.SortFunc(lockIDs, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	states, err := inventory.Lock(ctx, tx, lockIDs)
 	if err != nil {
 		return out, err
 	}
@@ -113,6 +178,10 @@ func (h *handler) checkout(ctx context.Context, tx pgx.Tx, actor auth.Actor, in 
 		if expected.ExpectedUnitPriceRp == nil || *expected.ExpectedUnitPriceRp != *l.unit.PriceRp ||
 			expected.ExpectedPriceVersion != l.unit.PriceVersion {
 			return out, priceChanged(fmt.Sprintf("items[%d].expected_price_version", i))
+		}
+		// RECIPE products have no inventory row; version is always 0 — skip the check.
+		if l.unit.InventoryMode == inventory.Recipe {
+			continue
 		}
 		if states[l.unit.ProductID].Version != expected.ExpectedInventoryVersion {
 			return out, inventory.Changed(l.unit.ProductID)
@@ -147,14 +216,21 @@ func (h *handler) checkout(ctx context.Context, tx pgx.Tx, actor auth.Actor, in 
 	if len(chosen) > 0 && !in.UnpackConfirmed {
 		return out, badPlan("pembukaan kemasan harus dikonfirmasi")
 	}
-	plan, err := resolvePlan(ctx, tx, lines, states, chosen)
+	// RECIPE products have no inventory; exclude them from unpack plan and issue loop.
+	var nonRecipeLines []pricedLine
+	for _, l := range lines {
+		if l.unit.InventoryMode != inventory.Recipe {
+			nonRecipeLines = append(nonRecipeLines, l)
+		}
+	}
+	plan, err := resolvePlan(ctx, tx, nonRecipeLines, states, chosen)
 	if err != nil {
 		return out, err
 	}
 
 	saleID, now := uuid.New(), h.d.Clock.Now()
-	order, _ := productDemand(lines)
-	split, err := splitPlan(plan, order, states)
+	nonRecipeOrder, _ := productDemand(nonRecipeLines)
+	split, err := splitPlan(plan, nonRecipeOrder, states)
 	if err != nil {
 		return out, err
 	}
@@ -164,7 +240,8 @@ func (h *handler) checkout(ctx context.Context, tx pgx.Tx, actor auth.Actor, in 
 		itemIDs[i] = uuid.New()
 	}
 	cogs := map[uuid.UUID]num.Money{}
-	for _, productID := range order {
+	// Process non-RECIPE products (original logic).
+	for _, productID := range nonRecipeOrder {
 		state := states[productID]
 		for _, step := range split[productID] {
 			unpacked, err := state.Unpack(uuid.New(), step)
@@ -186,6 +263,52 @@ func (h *handler) checkout(ctx context.Context, tx pgx.Tx, actor auth.Actor, in 
 		moves = append(moves, issued...)
 		for id, cost := range costs {
 			cogs[id] = cost
+		}
+	}
+	// Process RECIPE products — issue ingredients instead of the product itself.
+	for i, l := range lines {
+		if l.unit.InventoryMode != inventory.Recipe {
+			continue
+		}
+		recipeLines := recipes[l.unit.ProductID]
+		ingByProduct := map[uuid.UUID][]inventory.IssueLine{}
+		var ingProductOrder []uuid.UUID
+		for j, rl := range recipeLines {
+			ingUnit, ok := ingredientUnits[rl.IngredientProductUnitID]
+			if !ok {
+				continue
+			}
+			ingProductID := ingUnit.ProductID
+			if ingByProduct[ingProductID] == nil {
+				ingProductOrder = append(ingProductOrder, ingProductID)
+			}
+			// Scale: base ingredient qty = l.base * rl.QtyPerBaseUnit.
+			// Issue using IngredientProductUnitID whose factor converts back to base.
+			ingBaseQty := l.base.Decimal.Mul(rl.QtyPerBaseUnit.Decimal)
+			issueQty := ingBaseQty.Div(ingUnit.Factor.Decimal)
+			ingByProduct[ingProductID] = append(ingByProduct[ingProductID], inventory.IssueLine{
+				SourceItemID:  itemIDs[i],
+				ProductUnitID: rl.IngredientProductUnitID,
+				Quantity:      num.Qty{Decimal: issueQty},
+				LineNo:        j + 1,
+			})
+		}
+		slices.SortFunc(ingProductOrder, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+		for _, ingProductID := range ingProductOrder {
+			state := states[ingProductID]
+			issued, costs, err := state.Issue("SALE", ingByProduct[ingProductID])
+			if err != nil {
+				return out, err
+			}
+			moves = append(moves, issued...)
+			for id, cost := range costs {
+				existing := cogs[id]
+				newCost, addErr := num.AddMoney(existing, cost)
+				if addErr != nil {
+					return out, addErr
+				}
+				cogs[id] = newCost
+			}
 		}
 	}
 

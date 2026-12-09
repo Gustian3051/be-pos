@@ -104,12 +104,32 @@ func (c *Client) Rice() Product {
 	return c.CreateProduct(body, units, cat)
 }
 
-// RecipeProduct: base ml, dl (100) RECIPE tanpa harga dan tidak bisa dibeli.
+// RecipeProduct: base ml, dl (100) RECIPE dengan harga 5000/ml dan tidak bisa dibeli.
 func (c *Client) RecipeProduct() Product {
 	c.app.T.Helper()
-	body, units, cat := c.ProductSpec("RECIPE", "GENERAL", "VOLUME", []string{"1", "100"}, []string{"", ""})
+	body, units, cat := c.ProductSpec("RECIPE", "GENERAL", "VOLUME", []string{"1", "100"}, []string{"5000", ""})
 	for i := range body["units"].([]JSON) {
 		body["units"].([]JSON)[i]["is_purchasable"] = false
 	}
 	return c.CreateProduct(body, units, cat)
+}
+
+// PoolProduct: single base-unit POOL product in the given dimension with the given price.
+func (c *Client) PoolProduct(dimension, price string) Product {
+	c.app.T.Helper()
+	body, units, cat := c.ProductSpec("POOL", "GENERAL", dimension, []string{"1"}, []string{price})
+	return c.CreateProduct(body, units, cat)
+}
+
+// PutRecipe sets a single-line recipe on productID using the given ingredient unit and qty.
+func (c *Client) PutRecipe(productID, ingredientUnitID, qty string) {
+	c.app.T.Helper()
+	r := c.Do("PUT", "/api/v1/products/"+productID+"/recipe", JSON{
+		"lines": []JSON{
+			{"ingredient_product_unit_id": ingredientUnitID, "qty_per_base_unit": qty},
+		},
+	})
+	if r.Status != 200 {
+		c.app.T.Fatalf("PutRecipe: %d %s", r.Status, r.Body)
+	}
 }
