@@ -196,14 +196,14 @@ func TestReturnRecipeBlocked(t *testing.T) {
 	saleID := sale.Str("data", "id")
 	detail := shop.Owner.Do("GET", "/api/v1/sales/"+saleID, nil)
 	itemID := detail.Str("data", "items", 0, "id")
-	// Retur produk RECIPE harus ditolak 422 RECIPE_RETURN_BLOCKED.
+	// Retur produk RECIPE harus ditolak 422 RECIPE_RETURN_NOT_ALLOWED.
 	body := JSON{
 		"reason":            "coba",
 		"items":             []JSON{back(itemID, "1", "SELLABLE")},
 		"expected_total_rp": "5000",
 		"payments":          []JSON{{"method": "QRIS", "amount_rp": "5000", "external_reference": "rf-recipe-1"}},
 	}
-	code(t, shop.Owner.Post("/api/v1/sales/"+saleID+"/returns", body), 422, "RECIPE_RETURN_BLOCKED")
+	code(t, shop.Owner.Post("/api/v1/sales/"+saleID+"/returns", body), 422, "RECIPE_RETURN_NOT_ALLOWED")
 }
 
 func TestSaleReturnByOtherUserAndRetries(t *testing.T) {

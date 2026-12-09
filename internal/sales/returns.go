@@ -126,7 +126,7 @@ func priceReturn(lines []ReturnLineRequest, sold map[uuid.UUID]*original) (out [
 			return nil, 0, httpx.Invalid(field+".sale_item_id", "bukan baris nota ini")
 		}
 		if o.inventoryMode == inventory.Recipe {
-			return nil, 0, httpx.Unprocessable("RECIPE_RETURN_BLOCKED", "Produk racikan tidak dapat diretur.")
+			return nil, 0, httpx.Unprocessable("RECIPE_RETURN_NOT_ALLOWED", "Produk racikan tidak dapat diretur.")
 		}
 		if l.Condition != sellable && l.Condition != damaged {
 			return nil, 0, httpx.Invalid(field+".condition", "SELLABLE atau DAMAGED")
