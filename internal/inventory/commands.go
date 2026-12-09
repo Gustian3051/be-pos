@@ -33,12 +33,13 @@ type UnitRow struct {
 	Purchasable bool
 	// ProductActive: produk nonaktif tetap boleh dikoreksi.
 	ProductActive bool
+	InventoryMode string
 }
 
 // ResolveUnits membaca pemilik tiap unit. Dipanggil sebelum Lock agar daftar
 // produk yang dikunci diketahui; isinya diperiksa ulang setelah terkunci.
 func ResolveUnits(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]UnitRow, error) {
-	rows, err := tx.Query(ctx, `SELECT pu.id,pu.product_id,pu.quantity_step,pu.is_active,pu.is_purchasable,p.is_active
+	rows, err := tx.Query(ctx, `SELECT pu.id,pu.product_id,pu.quantity_step,pu.is_active,pu.is_purchasable,p.is_active,p.inventory_mode
 		FROM product_units pu JOIN products p ON p.id=pu.product_id WHERE pu.id=ANY($1)`, ids)
 	if err != nil {
 		return nil, err
@@ -46,7 +47,7 @@ func ResolveUnits(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUI
 	out := map[uuid.UUID]UnitRow{}
 	var id uuid.UUID
 	var u UnitRow
-	if _, err := pgx.ForEachRow(rows, []any{&id, &u.ProductID, &u.Step, &u.Active, &u.Purchasable, &u.ProductActive}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&id, &u.ProductID, &u.Step, &u.Active, &u.Purchasable, &u.ProductActive, &u.InventoryMode}, func() error {
 		out[id] = u
 		return nil
 	}); err != nil {
