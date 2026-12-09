@@ -84,12 +84,15 @@ type original struct {
 	quantity, step, returnedQty  num.Qty
 	total, cogs                  num.Money
 	returnedRefund, returnedCogs num.Money
+	inventoryMode                string
 }
 
 func originals(ctx context.Context, q db.Querier, saleID uuid.UUID) (map[uuid.UUID]*original, error) {
 	rows, err := q.Query(ctx, `SELECT i.id,i.product_id,i.product_unit_id,i.product_name_snapshot,i.unit_name_snapshot,i.quantity,
-		pu.quantity_step,coalesce(r.qty,0),i.line_total_rp,i.cogs_rp,coalesce(r.refund,0)::bigint,coalesce(r.cogs,0)::bigint
+		pu.quantity_step,coalesce(r.qty,0),i.line_total_rp,i.cogs_rp,coalesce(r.refund,0)::bigint,coalesce(r.cogs,0)::bigint,
+		p.inventory_mode
 		FROM sale_items i JOIN product_units pu ON pu.id=i.product_unit_id
+		JOIN products p ON p.id=i.product_id
 		LEFT JOIN LATERAL (SELECT sum(quantity) AS qty, sum(refund_rp) AS refund, sum(cogs_rp) AS cogs
 			FROM sale_return_items WHERE sale_item_id=i.id) r ON true
 		WHERE i.sale_id=$1`, saleID)
@@ -100,7 +103,7 @@ func originals(ctx context.Context, q db.Querier, saleID uuid.UUID) (map[uuid.UU
 	var id uuid.UUID
 	var o original
 	_, err = pgx.ForEachRow(rows, []any{&id, &o.productID, &o.unitID, &o.productName, &o.unitName, &o.quantity,
-		&o.step, &o.returnedQty, &o.total, &o.cogs, &o.returnedRefund, &o.returnedCogs}, func() error {
+		&o.step, &o.returnedQty, &o.total, &o.cogs, &o.returnedRefund, &o.returnedCogs, &o.inventoryMode}, func() error {
 		copied := o
 		out[id] = &copied
 		return nil
@@ -121,6 +124,9 @@ func priceReturn(lines []ReturnLineRequest, sold map[uuid.UUID]*original) (out [
 		o, ok := sold[l.SaleItemID]
 		if !ok {
 			return nil, 0, httpx.Invalid(field+".sale_item_id", "bukan baris nota ini")
+		}
+		if o.inventoryMode == inventory.Recipe {
+			return nil, 0, httpx.Unprocessable("RECIPE_RETURN_BLOCKED", "Produk racikan tidak dapat diretur.")
 		}
 		if l.Condition != sellable && l.Condition != damaged {
 			return nil, 0, httpx.Invalid(field+".condition", "SELLABLE atau DAMAGED")
