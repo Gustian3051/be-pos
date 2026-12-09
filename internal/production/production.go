@@ -33,6 +33,7 @@ type ProductionOrderRequest struct {
 type ProductionItem struct {
 	ID                      uuid.UUID `json:"id"`
 	IngredientProductUnitID uuid.UUID `json:"ingredient_product_unit_id"`
+	IngredientName          string    `json:"ingredient_name"`
 	Qty                     num.Qty   `json:"qty"`
 	CostRp                  num.Money `json:"cost_rp"`
 }
@@ -43,6 +44,8 @@ type ProductionOrderSummary struct {
 	Number        string    `json:"number"`
 	ProductID     uuid.UUID `json:"product_id"`
 	ProductUnitID uuid.UUID `json:"product_unit_id"`
+	ProductName   string    `json:"product_name"`
+	UnitName      string    `json:"unit_name"`
 	Quantity      num.Qty   `json:"quantity"`
 	CogsRp        num.Money `json:"cogs_rp"`
 	Notes         *string   `json:"notes"`
@@ -57,10 +60,14 @@ type ProductionOrder struct {
 	Affected []inventory.OperationVersion `json:"affected_inventory_versions,omitempty"`
 }
 
-const summaryQuery = `SELECT t.id,t.number,t.product_id,t.product_unit_id,t.quantity,t.cogs_rp,t.notes,t.produced_at,t.created_at FROM production_orders t`
+const summaryQuery = `SELECT t.id,t.number,t.product_id,t.product_unit_id,p.name,u.name,t.quantity,t.cogs_rp,t.notes,t.produced_at,t.created_at
+	FROM production_orders t
+	JOIN products p ON p.id=t.product_id
+	JOIN product_units pu ON pu.id=t.product_unit_id
+	JOIN units u ON u.id=pu.unit_id`
 
 func scanSummary(row pgx.Row) (s ProductionOrderSummary, err error) {
-	err = row.Scan(&s.ID, &s.Number, &s.ProductID, &s.ProductUnitID, &s.Quantity, &s.CogsRp, &s.Notes, &s.ProducedAt, &s.CreatedAt)
+	err = row.Scan(&s.ID, &s.Number, &s.ProductID, &s.ProductUnitID, &s.ProductName, &s.UnitName, &s.Quantity, &s.CogsRp, &s.Notes, &s.ProducedAt, &s.CreatedAt)
 	return s, err
 }
 
@@ -75,7 +82,12 @@ func loadOrder(ctx context.Context, q db.Querier, id uuid.UUID) (ProductionOrder
 	}
 	out.ProductionOrderSummary = s
 	rows, err := q.Query(ctx,
-		`SELECT id,ingredient_product_unit_id,qty,cost_rp FROM production_order_items WHERE production_order_id=$1 ORDER BY id`, id)
+		`SELECT poi.id, poi.ingredient_product_unit_id, p.name||' — '||u.name, poi.qty, poi.cost_rp
+		   FROM production_order_items poi
+		   JOIN product_units pu ON pu.id=poi.ingredient_product_unit_id
+		   JOIN units u ON u.id=pu.unit_id
+		   JOIN products p ON p.id=pu.product_id
+		  WHERE poi.production_order_id=$1 ORDER BY poi.id`, id)
 	if err != nil {
 		return out, err
 	}
@@ -287,4 +299,9 @@ func (h *handler) postProduction(ctx context.Context, tx pgx.Tx, actor auth.Acto
 	}
 
 	return out, nil
+}
+
+// PostProduction creates a production order from outside an HTTP handler.
+func PostProduction(ctx context.Context, tx pgx.Tx, d httpx.Deps, actor auth.Actor, in ProductionOrderRequest) (ProductionOrder, error) {
+	return (&handler{d}).postProduction(ctx, tx, actor, in)
 }

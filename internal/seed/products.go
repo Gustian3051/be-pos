@@ -102,6 +102,24 @@ var catalogData = []product{
 	laced("SHP-SCH", "Sampo Sachet Lembut", "Perawatan Diri", "Lembut", 1000, 750, 9500, 7400, "24", 215000, 172000, "100"),
 	single("PSG-190", "Pasta Gigi 190 g", "Perawatan Diri", "Lembut", "pcs", 17500, 14800, "24", "8"),
 	single("SKT-GIG", "Sikat Gigi Dewasa", "Perawatan Diri", "Lembut", "pcs", 6500, 4800, "30", "10"),
+
+	// Bahan baku kafe (POOL, dibeli dari supplier, tidak dijual eceran)
+	{sku: "CAFE-ESP", name: "Biji Espresso", category: "Bahan Minuman", bulk: true, minimum: "100", units: []unit{
+		{name: "gram", stock: "50000", buy: 120}}},
+	{sku: "CAFE-MILK", name: "Susu Segar", category: "Bahan Minuman", bulk: true, minimum: "1000", units: []unit{
+		{name: "ml", stock: "200000", buy: 12}}},
+	{sku: "CAFE-AREN", name: "Gula Aren Cair", category: "Bahan Minuman", bulk: true, minimum: "500", units: []unit{
+		{name: "ml", stock: "50000", buy: 40}}},
+	{sku: "CAFE-ICE", name: "Es Batu", category: "Bahan Minuman", bulk: true, minimum: "500", units: []unit{
+		{name: "gram", stock: "100000", buy: 1}}},
+	{sku: "CAFE-VNL", name: "Sirup Vanilla", category: "Bahan Minuman", bulk: true, minimum: "100", units: []unit{
+		{name: "ml", stock: "20000", buy: 25}}},
+	{sku: "CAFE-MTCH", name: "Bubuk Matcha", category: "Bahan Minuman", bulk: true, minimum: "50", units: []unit{
+		{name: "gram", stock: "10000", buy: 250}}},
+
+	// Produk batch kafe (POOL, stok dari produksi)
+	{sku: "CAFE-KSB", name: "Kopi Susu Batch", category: "Minuman Kafe", bulk: true, minimum: "0", units: []unit{
+		{name: "gelas", price: 28000, buy: 0, barcode: true}}},
 }
 
 // ean13 membuat barcode pemakaian internal (awalan 200) dengan digit periksa.
@@ -143,7 +161,9 @@ func rows(skip map[string]bool) []importer.Row {
 			set("satuan", u.name)
 			set("isi", u.count)
 			set("dari satuan", u.from)
-			set("harga jual", strconv.Itoa(u.price))
+			if u.price > 0 {
+				set("harga jual", strconv.Itoa(u.price))
+			}
 			set("barcode", code)
 			if u.stock != "" {
 				set("stok awal", u.stock)

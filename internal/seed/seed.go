@@ -120,6 +120,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool, clk clock.Clock, password stri
 			}
 			out.Products, out.Warnings = len(plan.Products), plan.Warnings
 		}
+		if err := seedCafe(ctx, tx, clk, actor, pool); err != nil {
+			return err
+		}
 		return audit.Append(ctx, tx, audit.Event{ActorID: &actor.UserID, Action: "seed.run", EntityType: "store",
 			After: map[string]any{"users": out.Users, "products": out.Products}})
 	})

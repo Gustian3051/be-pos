@@ -17,3 +17,4 @@ backups/
 .env.*
 !.env.example
 !.env.qa.example
+.worktrees/
