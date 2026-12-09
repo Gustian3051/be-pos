@@ -16,6 +16,7 @@ import (
 	"github.com/pos/backend/internal/inventory"
 	"github.com/pos/backend/internal/platform/db"
 	"github.com/pos/backend/internal/platform/httpx"
+	"github.com/pos/backend/internal/production"
 	"github.com/pos/backend/internal/purchasing"
 	"github.com/pos/backend/internal/reporting"
 	"github.com/pos/backend/internal/sales"
@@ -50,6 +51,7 @@ func New(d httpx.Deps) *gin.Engine {
 	inventory.Register(private, d)
 	cashier.Register(private, d)
 	purchasing.Register(private, d)
+	production.Register(private, d)
 	sales.Register(private, d)
 	reporting.Register(private, d)
 	// Peta API tidak dibuka di produksi.

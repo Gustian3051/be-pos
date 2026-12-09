@@ -184,12 +184,13 @@ type Unit struct {
 	Active        bool
 	ProductActive bool
 	PackagingCode *string
+	InventoryMode string
 }
 
 // UnitsByID membaca unit; id yang tidak ada tidak muncul di hasil.
 func UnitsByID(ctx context.Context, q db.Querier, ids []uuid.UUID) (map[uuid.UUID]Unit, error) {
 	rows, err := q.Query(ctx, `SELECT pu.id,pu.product_id,p.sku,p.name,u.name,u.symbol,c.regulatory_class,pu.factor,pu.quantity_step,
-		pu.selling_price_rp,pu.price_version,pu.is_sellable,pu.is_purchasable,pu.is_active,p.is_active,pu.restricted_packaging_code
+		pu.selling_price_rp,pu.price_version,pu.is_sellable,pu.is_purchasable,pu.is_active,p.is_active,pu.restricted_packaging_code,p.inventory_mode
 		FROM product_units pu JOIN products p ON p.id=pu.product_id JOIN units u ON u.id=pu.unit_id
 		JOIN categories c ON c.id=p.category_id WHERE pu.id=ANY($1)`, ids)
 	if err != nil {

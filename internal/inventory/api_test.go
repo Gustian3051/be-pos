@@ -224,6 +224,31 @@ func TestHistoryLocksStructureAndLedgerIsImmutable(t *testing.T) {
 	}
 }
 
+func TestOpeningRejectRecipe(t *testing.T) {
+	a := testkit.NewApp(t)
+	owner := a.As("OWNER")
+	p := owner.RecipeProduct()
+	ver := owner.InventoryVersion(p.ID)
+	r := owner.Post("/api/v1/inventory/openings", JSON{"reason": "stok awal", "items": []JSON{{
+		"product_unit_id": p.PU[0], "quantity": "1", "acquisition_cost_rp": "5000",
+		"expected_inventory_version": ver,
+	}}})
+	if r.Status != 422 || r.Str("error", "code") != "RECIPE_PRODUCT" {
+		t.Fatalf("RECIPE harus ditolak: got %d %s", r.Status, r.Body)
+	}
+}
+
+func TestStockOpRejectRecipe(t *testing.T) {
+	a := testkit.NewApp(t)
+	owner := a.As("OWNER")
+	p := owner.RecipeProduct()
+	ver := owner.InventoryVersion(p.ID)
+	r := adjust(owner, p.PU[0], "IN", "1", "5000", ver)
+	if r.Status != 422 {
+		t.Fatalf("RECIPE harus ditolak: got %d %s", r.Status, r.Body)
+	}
+}
+
 func TestRestrictedUnpackCannotReachProhibitedUnit(t *testing.T) {
 	a := testkit.NewApp(t)
 	owner := a.As("OWNER")

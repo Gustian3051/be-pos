@@ -29,8 +29,8 @@ const maxUnits = 20
 // mengecil menuju child sehingga siklus tidak mungkin lolos.
 func ValidateGraph(mode string, baseUnitID uuid.UUID, units []UnitSpec, edges []EdgeSpec) error {
 	invalid := func(reason string) error { return httpx.Invalid("units", reason) }
-	if mode != "POOL" && mode != "PACKAGED" {
-		return httpx.Invalid("inventory_mode", "POOL atau PACKAGED")
+	if mode != "POOL" && mode != "PACKAGED" && mode != "RECIPE" {
+		return httpx.Invalid("inventory_mode", "POOL, PACKAGED atau RECIPE")
 	}
 	if len(units) < 1 || len(units) > maxUnits {
 		return invalid("jumlah unit 1 sampai 20")
@@ -65,7 +65,7 @@ func ValidateGraph(mode string, baseUnitID uuid.UUID, units []UnitSpec, edges []
 			return invalid("step x faktor melebihi 6 desimal")
 		}
 	}
-	if mode == "POOL" {
+	if mode == "POOL" || mode == "RECIPE" {
 		if len(edges) > 0 {
 			return httpx.Invalid("packaging_edges", "POOL tidak memakai susunan kemasan")
 		}

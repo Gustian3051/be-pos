@@ -520,6 +520,31 @@ definitions:
       unit_id:
         type: string
     type: object
+  catalog.PutRecipeRequest:
+    properties:
+      lines:
+        items:
+          $ref: '#/definitions/catalog.RecipeLineInput'
+        type: array
+    type: object
+  catalog.RecipeLine:
+    properties:
+      id:
+        type: string
+      ingredient_product_unit_id:
+        type: string
+      product_id:
+        type: string
+      qty_per_base_unit:
+        type: string
+    type: object
+  catalog.RecipeLineInput:
+    properties:
+      ingredient_product_unit_id:
+        type: string
+      qty_per_base_unit:
+        type: string
+    type: object
   catalog.UnitConfigurationRequest:
     properties:
       base_unit_id:
@@ -807,6 +832,78 @@ definitions:
       method:
         type: string
       tendered_rp:
+        type: string
+    type: object
+  production.ProductionItem:
+    properties:
+      cost_rp:
+        type: string
+      id:
+        type: string
+      ingredient_product_unit_id:
+        type: string
+      qty:
+        type: string
+    type: object
+  production.ProductionOrder:
+    properties:
+      affected_inventory_versions:
+        items:
+          $ref: '#/definitions/inventory.OperationVersion'
+        type: array
+      cogs_rp:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/production.ProductionItem'
+        type: array
+      notes:
+        type: string
+      number:
+        type: string
+      produced_at:
+        type: string
+      product_id:
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+    type: object
+  production.ProductionOrderRequest:
+    properties:
+      notes:
+        type: string
+      produced_at:
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
+        type: string
+    type: object
+  production.ProductionOrderSummary:
+    properties:
+      cogs_rp:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      notes:
+        type: string
+      number:
+        type: string
+      produced_at:
+        type: string
+      product_id:
+        type: string
+      product_unit_id:
+        type: string
+      quantity:
         type: string
     type: object
   purchasing.Correction:
@@ -2519,6 +2616,98 @@ paths:
       summary: Buka kemasan
       tags:
       - inventory
+  /api/v1/production-orders:
+    get:
+      parameters:
+      - description: Cursor
+        in: query
+        name: cursor
+        type: string
+      - description: 1-100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/production.ProductionOrderSummary'
+                type: array
+              meta:
+                $ref: '#/definitions/httpx.Meta'
+            type: object
+      summary: Daftar produksi, terbaru dulu
+      tags:
+      - production
+    post:
+      consumes:
+      - application/json
+      description: Kurangi stok bahan, tambah stok produk jadi.
+      parameters:
+      - description: Key
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Produksi
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/production.ProductionOrderRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/production.ProductionOrder'
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Produksi batch baru
+      tags:
+      - production
+  /api/v1/production-orders/{id}:
+    get:
+      parameters:
+      - description: ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/production.ProductionOrder'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Detail produksi
+      tags:
+      - production
   /api/v1/products:
     get:
       parameters:
@@ -2666,6 +2855,73 @@ paths:
       security:
       - CSRFToken: []
       summary: Ubah metadata produk
+      tags:
+      - catalog
+  /api/v1/products/{id}/recipe:
+    get:
+      parameters:
+      - description: ID produk
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/catalog.RecipeLine'
+                type: array
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      summary: Baca resep produk
+      tags:
+      - catalog
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID produk
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Baris resep
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalog.PutRecipeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/catalog.RecipeLine'
+                type: array
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/httpx.ErrorEnvelope'
+      security:
+      - CSRFToken: []
+      summary: Simpan resep produk
       tags:
       - catalog
   /api/v1/products/{id}/unit-configuration:

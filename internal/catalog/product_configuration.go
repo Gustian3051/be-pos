@@ -132,9 +132,25 @@ func (h *handler) putConfiguration(c *gin.Context) {
 		if err := validateConfiguration(ctx, tx, in); err != nil {
 			return err
 		}
+		if in.InventoryMode == "RECIPE" {
+			for _, u := range in.Units {
+				if u.IsPurchasable {
+					return httpx.Invalid("is_purchasable", "unit produk RECIPE tidak bisa dibeli")
+				}
+			}
+		}
 		history, err := hasHistory(ctx, tx, id)
 		if err != nil {
 			return err
+		}
+		if in.InventoryMode != before.InventoryMode {
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM stock_movements WHERE product_id=$1 LIMIT 1`, id).Scan(&n); err != nil {
+				return err
+			}
+			if n > 0 {
+				return httpx.Conflict("MODE_LOCKED", "Mode inventori tidak bisa diubah setelah ada transaksi.")
+			}
 		}
 		if history && !structureUnchanged(before, in) {
 			return errImmutable

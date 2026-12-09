@@ -38,6 +38,8 @@ func Register(rg *gin.RouterGroup, d httpx.Deps) {
 	rg.GET("/products/:id", read, h.getProduct)
 	rg.PATCH("/products/:id", write, h.patchProduct)
 	rg.PUT("/products/:id/unit-configuration", write, h.putConfiguration)
+	rg.GET("/products/:id/recipe", read, h.getRecipe)
+	rg.PUT("/products/:id/recipe", write, h.putRecipe)
 }
 
 // classificationLock mengunci kebijakan toko secara exclusive sebelum

@@ -25,6 +25,16 @@ func (c *Client) InventoryVersion(productID string) string {
 	return r.Str("data", "version")
 }
 
+// StockOf returns the base_qty string for the given product.
+func (c *Client) StockOf(productID string) string {
+	c.app.T.Helper()
+	r := c.Do("GET", "/api/v1/inventory/"+productID, nil)
+	if r.Status != 200 {
+		c.app.T.Fatalf("StockOf: %d %s", r.Status, r.Body)
+	}
+	return r.Str("data", "base_qty")
+}
+
 // Opening mengisi stok awal satu unit.
 func (c *Client) Opening(productID, productUnitID, quantity, cost string) {
 	c.app.T.Helper()

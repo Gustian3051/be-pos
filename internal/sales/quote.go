@@ -87,7 +87,14 @@ func (h *handler) quote(ctx context.Context, actor auth.Actor, in QuoteRequest) 
 		if err != nil {
 			return err
 		}
-		plan, err := resolvePlan(ctx, tx, lines, states, in.UnpackPlan)
+		// RECIPE products have no inventory; exclude them from the unpack plan.
+		var planLines []pricedLine
+		for _, l := range lines {
+			if l.unit.InventoryMode != inventory.Recipe {
+				planLines = append(planLines, l)
+			}
+		}
+		plan, err := resolvePlan(ctx, tx, planLines, states, in.UnpackPlan)
 		if err != nil {
 			return err
 		}

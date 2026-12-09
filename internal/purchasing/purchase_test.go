@@ -125,6 +125,23 @@ func TestPurchaseValidation(t *testing.T) {
 	reconciled(t, a)
 }
 
+func TestPurchaseRejectRecipeProduct(t *testing.T) {
+	a := testkit.NewApp(t)
+	owner := a.As("OWNER")
+	recipe := owner.RecipeProduct()
+	supplier := owner.Supplier()
+	request := JSON{
+		"supplier_id": supplier,
+		"items":       []JSON{line(recipe.PU[0], "1", "5000", "1")},
+		"payments":    transfer("5000"),
+	}
+	r := owner.Post("/api/v1/purchases", request)
+	if r.Status != 422 || r.Str("error", "code") != "VALIDATION_ERROR" ||
+		r.Str("error", "details", 0, "field") != "items[0].product_unit_id" {
+		t.Fatalf("harus tolak produk RECIPE: %d %s", r.Status, r.Body)
+	}
+}
+
 func TestCashPurchaseFromDrawer(t *testing.T) {
 	a := testkit.NewApp(t)
 	owner, admin := a.As("OWNER"), a.As("ADMIN")

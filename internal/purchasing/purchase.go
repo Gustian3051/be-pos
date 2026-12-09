@@ -211,6 +211,12 @@ func (h *handler) post(ctx context.Context, tx pgx.Tx, actor auth.Actor, in Purc
 	if units, err = inventory.ResolveUnits(ctx, tx, ids); err != nil {
 		return out, err
 	}
+	for i, item := range in.Items {
+		if units[item.ProductUnitID].InventoryMode == inventory.Recipe {
+			return out, httpx.Invalid(fmt.Sprintf("items[%d].product_unit_id", i),
+				"produk racikan tidak bisa dibeli langsung")
+		}
+	}
 
 	purchaseID, now := uuid.New(), h.d.Clock.Now()
 	var sequence int64
