@@ -361,6 +361,12 @@ func (h *handler) adjustment(c *gin.Context) {
 		if err != nil {
 			return idempotency.Result{}, err
 		}
+		// Produk RECIPE tidak boleh disesuaikan secara manual.
+		for _, it := range in.Items {
+			if units[it.ProductUnitID].InventoryMode == Recipe {
+				return idempotency.Result{}, httpx.Unprocessable("RECIPE_PRODUCT", "Produk racikan tidak bisa disesuaikan secara manual.")
+			}
+		}
 		p := posting{id: uuid.New(), kind: "ADJUSTMENT", reason: in.Reason, states: states}
 		direction := map[uuid.UUID]string{}
 		outs := map[uuid.UUID][]IssueLine{}

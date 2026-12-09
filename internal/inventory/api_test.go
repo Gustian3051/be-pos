@@ -224,6 +224,17 @@ func TestHistoryLocksStructureAndLedgerIsImmutable(t *testing.T) {
 	}
 }
 
+func TestStockOpRejectRecipe(t *testing.T) {
+	a := testkit.NewApp(t)
+	owner := a.As("OWNER")
+	p := owner.RecipeProduct()
+	ver := owner.InventoryVersion(p.ID)
+	r := adjust(owner, p.PU[0], "IN", "1", "5000", ver)
+	if r.Status != 422 {
+		t.Fatalf("RECIPE harus ditolak: got %d %s", r.Status, r.Body)
+	}
+}
+
 func TestRestrictedUnpackCannotReachProhibitedUnit(t *testing.T) {
 	a := testkit.NewApp(t)
 	owner := a.As("OWNER")
