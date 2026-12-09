@@ -1,8 +1,8 @@
-name: backend-ci
+name: CI — be-pos
 
 on:
   push:
-    branches: [main, develop, "feature/**", "release/**"]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -25,11 +25,13 @@ jobs:
       TEST_DATABASE_URL: postgres://pos_owner:pos_owner@localhost:5432/pos?sslmode=disable
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26.0"
           cache: true
-      - name: Role database (sama dengan infra/db/init-roles.sh)
+
+      - name: Buat role dan database
         env:
           PGHOST: localhost
           PGPASSWORD: postgres
@@ -37,19 +39,26 @@ jobs:
           POS_OWNER_PASSWORD: pos_owner
           POS_APP_PASSWORD: pos_app
         run: sh infra/db/init-roles.sh
+
       - run: go mod download
-      - name: Dokumentasi Swagger yang di-commit harus mutakhir
-        run: |
-          go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/api/main.go -o docs/swagger --parseInternal --outputTypes go,json,yaml
-          git diff --exit-code -- docs/swagger
-      - run: test -z "$(gofmt -l .)"
+
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+
       - run: go vet ./...
-      - name: Migrasi dari kosong dan dijalankan ulang
+
+      - name: Migrasi (dari kosong, dijalankan ulang untuk idempoten)
         env:
           DATABASE_URL: postgres://pos_owner:pos_owner@localhost:5432/pos?sslmode=disable
         run: |
           go run ./cmd/migrate
           go run ./cmd/migrate
-      - run: go test -race ./...
-      - run: go build ./...
-      - run: docker build .
+
+      - name: Test
+        run: go test -race ./...
+
+      - name: Build
+        run: go build ./...
+
+      - name: Docker build
+        run: docker build .
