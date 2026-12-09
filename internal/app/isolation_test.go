@@ -137,8 +137,8 @@ func TestForeignIDsInPathBehaveLikeMissing(t *testing.T) {
 		"/api/v1/sales/:id/returns":                        {"id": v.sale},
 		"/api/v1/sales/:id/returns/preview":                {"id": v.sale},
 		"/api/v1/cash-entries/:id/reverse":                 {"id": v.entry},
-		"/api/v1/products/:id/recipe":                       {"id": v.coffee.ID},
-		"/api/v1/production-orders/:id":                     {"id": v.productionOrder},
+		"/api/v1/products/:id/recipe":                      {"id": v.coffee.ID},
+		"/api/v1/production-orders/:id":                    {"id": v.productionOrder},
 	}
 	// Badan yang sah bentuknya, agar permintaan sampai ke pencarian data.
 	bodies := map[string]any{
@@ -164,8 +164,8 @@ func TestForeignIDsInPathBehaveLikeMissing(t *testing.T) {
 		"POST /api/v1/sales/:id/returns/preview":  J{"items": []J{{"sale_item_id": v.saleItem, "quantity": "1", "condition": "SELLABLE"}}},
 		"POST /api/v1/sales/:id/returns": J{"reason": "x", "expected_total_rp": "777100",
 			"items": []J{{"sale_item_id": v.saleItem, "quantity": "1", "condition": "SELLABLE"}}, "payments": []J{{"method": "QRIS", "amount_rp": "777100", "external_reference": "x"}}},
-		"POST /api/v1/cash-entries/:id/reverse":  J{"note": "x"},
-		"PUT /api/v1/products/:id/recipe":        J{"lines": []J{}},
+		"POST /api/v1/cash-entries/:id/reverse": J{"note": "x"},
+		"PUT /api/v1/products/:id/recipe":       J{"lines": []J{}},
 	}
 	before := fingerprint(t, v.app)
 	for _, route := range attacker.App.Router.Routes() {
