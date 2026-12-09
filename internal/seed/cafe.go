@@ -450,7 +450,7 @@ func createSales(ctx context.Context, tx pgx.Tx, clk clock.Clock) error {
 		dayOffset := rng.IntN(30)
 		hourOffset := time.Duration(rng.IntN(10)+8) * time.Hour
 		minOffset := time.Duration(rng.IntN(60)) * time.Minute
-		saleTime := now.AddDate(0, 0, -dayOffset).Truncate(24*time.Hour).Add(hourOffset).Add(minOffset)
+		saleTime := now.AddDate(0, 0, -dayOffset).Truncate(24 * time.Hour).Add(hourOffset).Add(minOffset)
 
 		// 1–2 item per transaksi
 		itemCount := 1
@@ -596,7 +596,7 @@ func createSales(ctx context.Context, tx pgx.Tx, clk clock.Clock) error {
 		}
 
 		// INSERT sale_payments (CASH)
-		tendered := num.Money((int64(totalRp)+999)/1000*1000)
+		tendered := num.Money((int64(totalRp) + 999) / 1000 * 1000)
 		if tendered < totalRp {
 			tendered = totalRp
 		}
