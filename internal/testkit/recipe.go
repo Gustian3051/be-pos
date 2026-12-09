@@ -1,5 +1,14 @@
 package testkit
 
+// PoolProductWithStock creates a POOL product with one base unit and immediately
+// sets an opening stock, returning the product for further use.
+func (c *Client) PoolProductWithStock(dimension, price, stockQty, stockCost string) Product {
+	c.app.T.Helper()
+	p := c.PoolProduct(dimension, price)
+	c.Opening(p.ID, p.PU[0], stockQty, stockCost)
+	return p
+}
+
 // RecipeProductionSetup adalah hasil setup standar untuk tes modul produksi.
 type RecipeProductionSetup struct {
 	Ingredient Product // produk bahan baku (POOL VOLUME)
