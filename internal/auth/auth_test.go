@@ -179,7 +179,7 @@ func TestRolesSeed(t *testing.T) {
 	for i := 0; i < r.Len("data"); i++ {
 		got[r.Str("data", i, "code")] = r.Len("data", i, "permissions")
 	}
-	want := map[string]int{"OWNER": 29, "ADMIN": 11, "CASHIER": 7, "PRICING": 1, "RETUR": 2, "KAS": 1, "KOREKSI": 1}
+	want := map[string]int{"OWNER": 31, "ADMIN": 11, "CASHIER": 7, "PRICING": 1, "RETUR": 2, "KAS": 1, "KOREKSI": 1}
 	for code, n := range want {
 		if got[code] != n {
 			t.Errorf("%s punya %d izin, mau %d", code, got[code], n)
