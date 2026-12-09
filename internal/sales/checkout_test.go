@@ -332,17 +332,20 @@ func TestCheckoutRecipeNoRecipe(t *testing.T) {
 }
 
 // TestCheckoutRecipeDeductIngredients: jual RECIPE deducts ingredients dari stok.
+// Menggunakan bahan dengan factor ≠ 1 untuk memvalidasi konversi satuan yang benar.
 func TestCheckoutRecipeDeductIngredients(t *testing.T) {
 	shop := testkit.NewShop(testkit.NewApp(t))
 	owner := shop.Owner
 
-	// Buat produk POOL "susu" (base volume, harga 10000).
-	susu := owner.PoolProduct("VOLUME", "10000")
-	owner.Opening(susu.ID, susu.PU[0], "1000", "10000")
+	// Buat produk POOL "susu" dengan dua unit: ml (factor=1) dan dl (factor=10).
+	susuBody, susuUnits, susuCat := owner.ProductSpec("POOL", "GENERAL", "VOLUME", []string{"1", "10"}, []string{"10000", ""})
+	susu := owner.CreateProduct(susuBody, susuUnits, susuCat)
+	owner.Opening(susu.ID, susu.PU[0], "1000", "10000") // 1000 ml
 
-	// Buat produk RECIPE "kopi susu", resep: 150 unit susu per 1 base kopi susu.
+	// Buat produk RECIPE "kopi susu", resep: 15 dl (factor=10) per 1 base kopi susu.
+	// 15 dl = 150 ml, jadi 2 kopi susu → 30 dl = 300 ml.
 	kopiSusu := owner.RecipeProduct()
-	owner.PutRecipe(kopiSusu.ID, susu.PU[0], "150")
+	owner.PutRecipe(kopiSusu.ID, susu.PU[1], "15")
 
 	// Jual 2 kopi susu.
 	r := shop.Sell(testkit.Line{Unit: kopiSusu.PU[0], Qty: "2"})
@@ -350,7 +353,7 @@ func TestCheckoutRecipeDeductIngredients(t *testing.T) {
 		t.Fatalf("checkout: %d %s", r.Status, r.Body)
 	}
 
-	// Stok susu harus berkurang 300 (2 × 150).
+	// Stok susu harus berkurang 2 × 15 dl = 30 dl = 300 ml (sisa 700 ml).
 	stok := owner.StockOf(susu.ID)
 	if stok != "700" {
 		t.Fatalf("want 700 got %s", stok)

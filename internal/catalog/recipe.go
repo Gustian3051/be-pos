@@ -8,6 +8,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/pos/backend/internal/audit"
+	"github.com/pos/backend/internal/auth"
 	"github.com/pos/backend/internal/platform/db"
 	"github.com/pos/backend/internal/platform/httpx"
 	"github.com/pos/backend/internal/platform/num"
@@ -135,6 +137,7 @@ func (h *handler) putRecipe(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	actor := auth.From(c)
 	var saved []RecipeLine
 	err = db.InTx(ctx, h.d.Pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		var exists bool
@@ -149,7 +152,10 @@ func (h *handler) putRecipe(c *gin.Context) {
 		}
 		var loadErr error
 		saved, loadErr = LoadRecipe(ctx, tx, id)
-		return loadErr
+		if loadErr != nil {
+			return loadErr
+		}
+		return audit.Append(ctx, tx, audit.Event{ActorID: &actor.UserID, Action: "product.recipe_update", EntityType: "product", EntityID: &id, After: saved})
 	})
 	if err != nil {
 		httpx.Fail(c, err)

@@ -262,6 +262,12 @@ func (h *handler) postOpening(ctx context.Context, tx pgx.Tx, actor auth.Actor, 
 	if err != nil {
 		return idempotency.Result{}, err
 	}
+	// Produk RECIPE tidak boleh diberi stok awal.
+	for _, it := range in.Items {
+		if units[it.ProductUnitID].InventoryMode == Recipe {
+			return idempotency.Result{}, httpx.Unprocessable("RECIPE_PRODUCT", "Produk racikan tidak bisa diberi stok awal.")
+		}
+	}
 	// Larangan opening kedua diperiksa lebih dulu agar kodenya jelas.
 	products := make([]uuid.UUID, len(ids))
 	for i, id := range ids {

@@ -262,7 +262,12 @@ func (h *handler) checkout(ctx context.Context, tx pgx.Tx, actor auth.Actor, in 
 		}
 		moves = append(moves, issued...)
 		for id, cost := range costs {
-			cogs[id] = cost
+			existing := cogs[id]
+			newCost, addErr := num.AddMoney(existing, cost)
+			if addErr != nil {
+				return out, addErr
+			}
+			cogs[id] = newCost
 		}
 	}
 	// Process RECIPE products — issue ingredients instead of the product itself.
@@ -282,10 +287,9 @@ func (h *handler) checkout(ctx context.Context, tx pgx.Tx, actor auth.Actor, in 
 			if ingByProduct[ingProductID] == nil {
 				ingProductOrder = append(ingProductOrder, ingProductID)
 			}
-			// Scale: base ingredient qty = l.base * rl.QtyPerBaseUnit.
-			// Issue using IngredientProductUnitID whose factor converts back to base.
-			ingBaseQty := l.base.Decimal.Mul(rl.QtyPerBaseUnit.Decimal)
-			issueQty := ingBaseQty.Div(ingUnit.Factor.Decimal)
+			// Scale: ingredient qty in ingredient's unit = l.base * rl.QtyPerBaseUnit.
+			// Issue handles base conversion (multiplies by Factor) internally.
+			issueQty := l.base.Decimal.Mul(rl.QtyPerBaseUnit.Decimal)
 			ingByProduct[ingProductID] = append(ingByProduct[ingProductID], inventory.IssueLine{
 				SourceItemID:  itemIDs[i],
 				ProductUnitID: rl.IngredientProductUnitID,
