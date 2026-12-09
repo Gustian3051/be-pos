@@ -103,3 +103,13 @@ func (c *Client) Rice() Product {
 	body["units"].([]JSON)[1]["quantity_step"] = "0.25"
 	return c.CreateProduct(body, units, cat)
 }
+
+// RecipeProduct: base ml, dl (100) RECIPE tanpa harga dan tidak bisa dibeli.
+func (c *Client) RecipeProduct() Product {
+	c.app.T.Helper()
+	body, units, cat := c.ProductSpec("RECIPE", "GENERAL", "VOLUME", []string{"1", "100"}, []string{"", ""})
+	for i := range body["units"].([]JSON) {
+		body["units"].([]JSON)[i]["is_purchasable"] = false
+	}
+	return c.CreateProduct(body, units, cat)
+}

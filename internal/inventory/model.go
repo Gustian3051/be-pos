@@ -33,6 +33,7 @@ type State struct {
 const (
 	Pool     = "POOL"
 	Packaged = "PACKAGED"
+	Recipe   = "RECIPE"
 )
 
 // Movement adalah satu baris ledger beserta saldo setelahnya.

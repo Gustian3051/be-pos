@@ -414,6 +414,13 @@ func createTx(ctx context.Context, tx pgx.Tx, d httpx.Deps, actor auth.Actor, id
 	if err := validateConfiguration(ctx, tx, in.configuration()); err != nil {
 		return err
 	}
+	if in.InventoryMode == "RECIPE" {
+		for _, u := range in.Units {
+			if u.IsPurchasable {
+				return httpx.Invalid("is_purchasable", "unit produk RECIPE tidak bisa dibeli")
+			}
+		}
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO products(id,sku,name,category_id,brand_id,base_unit_id,inventory_mode,minimum_base_qty,is_active)
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, id, in.SKU, in.Name, in.CategoryID, in.BrandID, in.BaseUnitID, in.InventoryMode,
 		in.MinimumBaseQty, in.IsActive == nil || *in.IsActive); err != nil {
